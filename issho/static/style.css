@@ -50,3 +50,8 @@ footer a{color:var(--sub);margin-right:14px}
 .empty{text-align:center;color:var(--sub);padding:30px}
 .form{display:grid;gap:12px}.form label{font-weight:900;font-size:14px}
 @media (max-width:560px){nav.top a.hide-s{display:none}.hero{padding-top:28px}}
+.rg{margin-bottom:8px}.rgh{display:flex;gap:6px;align-items:center}
+.rgx{border:1.5px solid var(--line);background:#fff;border-radius:999px;width:38px;height:36px;font:inherit;font-weight:900;color:var(--sub);cursor:pointer}.rgx.open{transform:rotate(180deg)}
+.chip.part{border-color:var(--acc);border-style:dashed;color:var(--acc)}
+.rga{margin:8px 0 4px 10px;padding-left:10px;border-left:3px solid var(--line)}
+.rga[hidden]{display:none}
