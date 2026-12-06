@@ -24,7 +24,7 @@ function srt(r){var m=sortEl?sortEl.value:'rec',big=1e12;function n(v){return v=
   if(m==='name')return a.name.localeCompare(b.name,'ja');return 0})}
 function draw(){var r=srt(S.filter(ok));cnt.textContent=r.length+'件見つかりました';var gb=document.getElementById('gores');if(gb)gb.textContent='🔍 この条件でさがす（'+r.length+'件）';res.innerHTML=r.length?r.map(card).join(''):"<p class='empty'>条件に合う宿・お店がまだありません。条件を減らしてみてね。</p>";
  regUI();try{localStorage.setItem('it-f',JSON.stringify({st:st,sort:sortEl?sortEl.value:'rec'}))}catch(e){}}
-document.querySelectorAll('.chips').forEach(function(c){c.addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;var g=c.getAttribute('data-g'),v=b.getAttribute('data-v'),a=st[g],i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);b.classList.toggle('on',i<0);draw()})});
+document.querySelectorAll('.chips').forEach(function(c){c.addEventListener('click',function(e){var b=e.target.closest('.chip');if(!b)return;var g=c.getAttribute('data-g'),v=b.getAttribute('data-v');if(!st[g])st[g]=[];var a=st[g],i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);b.classList.toggle('on',i<0);draw()})});
 // 地方: タップで中のエリアをまとめて選ぶ／外す。▾で1つずつ選べる
 function regAreas(r){return [].map.call(fa.querySelectorAll(".chip[data-reg='"+r+"']"),function(b){return b.getAttribute('data-v')})}
 function regUI(){[].forEach.call(fa.querySelectorAll('.rgb'),function(b){var a=regAreas(b.getAttribute('data-r')),n=a.filter(function(v){return st.area.indexOf(v)>=0}).length;b.classList.toggle('on',n===a.length);b.classList.toggle('part',n>0&&n<a.length)});
@@ -36,5 +36,5 @@ fa.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)r
  if(b.classList.contains('rgx')){var box=fa.querySelector(".rga[data-rr='"+b.getAttribute('data-x')+"']");box.hidden=!box.hidden;b.classList.toggle('open',!box.hidden);return}
  if(b.classList.contains('rgb')){var a=regAreas(b.getAttribute('data-r')),all=a.every(function(v){return st.area.indexOf(v)>=0});st.area=st.area.filter(function(v){return a.indexOf(v)<0});if(!all)st.area=st.area.concat(a);draw();return}});
 try{var sv=JSON.parse(localStorage.getItem('it-f')||'null');if(sv&&sv.st){st=Object.assign(st,sv.st);if(!st.price)st.price=[];if(sortEl&&sv.sort)sortEl.value=sv.sort;if(!st.area)st.area=[];if(!st.pref)st.pref=[];Object.keys(st).forEach(function(g){st[g].forEach(function(v){var b=document.querySelector(".chips[data-g='"+g+"'] .chip[data-v='"+v+"']");if(b)b.classList.add('on')})})}}catch(e){}
-fetch('static/spots.json').then(function(r){return r.json()}).then(function(d){S=d;draw()}).catch(function(){cnt.textContent='読み込めませんでした。'});
+fetch('static/spots.json?v='+(document.currentScript&&document.currentScript.src.split('v=')[1]||Date.now())).then(function(r){return r.json()}).then(function(d){S=d;draw()}).catch(function(){cnt.textContent='読み込めませんでした。'});
 })();
