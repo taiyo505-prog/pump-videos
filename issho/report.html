@@ -5,7 +5,8 @@
 <link rel="stylesheet" href="static/style.css"></head><body>
 <header class="top"><div class="w"><a class="logo" href="index.html">🐾 <b>いっしょ</b>旅</a><nav class="top"><a href="index.html#search">さがす</a><a class="hide-s" href="index.html#areas">エリア</a><a href="owners.html">宿・お店の方へ</a></nav></div></header>
 <main class="w"><section class="hero"><h1>情報の提供・修正</h1><p>「ここもペットOKだった」「ルールが変わってた」などを教えてください。</p></section>
-<p class='box'>受付の準備中です。</p>
-<script>var q=new URLSearchParams(location.search).get('id'),rn=document.getElementById('rn');if(q&&rn)rn.value=q;var rf=document.getElementById('rf');if(rf)rf.addEventListener('submit',function(e){e.preventDefault();var f=new FormData(this),b='';f.forEach(function(v,k){b+=k+'：'+v+'\n'});location.href='mailto:?subject='+encodeURIComponent('【情報提供】'+f.get('名前'))+'&body='+encodeURIComponent(b)})</script></main>
+<form class="form box" id="rf"><label>宿・お店の名前<input name="名前" id="rn" required></label><label>内容<textarea name="内容" rows="5" required></textarea></label><label>あなたのメール（任意）<input name="メール" type="email"></label>
+<button class="btn main" style="border:0;font-size:16px">メールで送る</button></form>
+<script>var q=new URLSearchParams(location.search).get('id'),rn=document.getElementById('rn');if(q&&rn)rn.value=q;var rf=document.getElementById('rf');if(rf)rf.addEventListener('submit',function(e){e.preventDefault();var f=new FormData(this),b='';f.forEach(function(v,k){b+=k+'：'+v+'\n'});location.href='mailto:isshotabi.info@gmail.com?subject='+encodeURIComponent('【情報提供】'+f.get('名前'))+'&body='+encodeURIComponent(b)})</script></main>
 <footer><div class="w"><div><a href="about.html">いっしょ旅について</a><a href="report.html">情報の提供・修正</a><a href="owners.html">掲載のお申し込み</a><a href="privacy.html">プライバシーポリシー</a><a href="tokushoho.html">特定商取引法に基づく表記</a></div>
 <p>当サイトは予約サイトへのリンクに広告（アフィリエイト）を含みます。ペットのルールは変わることがあるので、予約前に必ず宿・お店にご確認ください。</p><p>© 2026 いっしょ旅</p></div></footer></body></html>
