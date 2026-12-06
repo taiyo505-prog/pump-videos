@@ -55,3 +55,7 @@ footer a{color:var(--sub);margin-right:14px}
 .chip.part{border-color:var(--acc);border-style:dashed;color:var(--acc)}
 .rga{margin:8px 0 4px 10px;padding-left:10px;border-left:3px solid var(--line)}
 .rga[hidden]{display:none}
+.rgl{font-size:12px;font-weight:900;color:var(--sub);margin:6px 0 4px}
+.rga .chips{margin-bottom:6px}
+.gores{position:sticky;bottom:12px;z-index:3;width:100%;margin-top:6px;padding:15px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:inherit;font-size:18px;font-weight:900;box-shadow:0 8px 22px rgba(238,122,60,.35);cursor:pointer}
+#cnt{scroll-margin-top:72px}
