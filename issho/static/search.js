@@ -20,6 +20,7 @@ function srt(r){var m=sortEl?sortEl.value:'rec',big=1e12;function n(v){return v=
   if(m==='cheap')return n(a.price_from)-n(b.price_from);
   if(m==='high')return (b.price_from||-1)-(a.price_from||-1);
   if(m==='petfee')return (a.pf==null?big:a.pf)-(b.pf==null?big:b.pf);
+  if(m==='petfeeh')return (b.pf==null?-1:b.pf)-(a.pf==null?-1:a.pf);
   if(m==='rating')return (b.rating||0)-(a.rating||0);
   if(m==='name')return a.name.localeCompare(b.name,'ja');return 0})}
 function draw(){var r=srt(S.filter(ok));cnt.textContent=r.length+'件見つかりました';var gb=document.getElementById('gores');if(gb)gb.textContent='🔍 この条件でさがす（'+r.length+'件）';res.innerHTML=r.length?r.map(card).join(''):"<p class='empty'>条件に合う宿・お店がまだありません。条件を減らしてみてね。</p>";
