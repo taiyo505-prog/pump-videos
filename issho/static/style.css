@@ -49,7 +49,7 @@ footer a{color:var(--sub);margin-right:14px}
 .crumb{font-size:13px;color:var(--sub);margin:14px 0}
 .empty{text-align:center;color:var(--sub);padding:30px}
 .form{display:grid;gap:12px}.form label{font-weight:900;font-size:14px}
-@media (max-width:560px){nav.top a.hide-s{display:none}.hero{padding-top:28px}}
+@media (max-width:560px){nav.top a.hide-s{display:none}.logo{font-size:18px}nav.top a{margin-left:10px;font-size:13px}nav.top{white-space:nowrap}.hero{padding-top:28px}}
 .rg{margin-bottom:8px}.rgh{display:flex;gap:6px;align-items:center}
 .rgx{border:1.5px solid var(--line);background:#fff;border-radius:999px;width:38px;height:36px;font:inherit;font-weight:900;color:var(--sub);cursor:pointer}.rgx.open{transform:rotate(180deg)}
 .chip.part{border-color:var(--acc);border-style:dashed;color:var(--acc)}
@@ -61,3 +61,5 @@ footer a{color:var(--sub);margin-right:14px}
 #cnt{scroll-margin-top:72px}
 .thumb.ph{background-size:cover;background-position:center}
 #sort{max-width:320px}
+.gl{margin:8px 0 0 1.2em;line-height:1.9}.gl li{margin:2px 0}
+@media (max-width:370px){nav.top a:first-child{display:none}}
