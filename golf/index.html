@@ -76,7 +76,7 @@ td.l,th.l{text-align:left}
 </style>
 </head>
 <body>
-<header><div class="logo">SHOT<i>LINE</i><small style="font-size:10px;color:var(--sub);font-weight:700;margin-left:6px;letter-spacing:0">v7</small></div><button class="probtn" id="probtn">PRO</button></header>
+<header><div class="logo">SHOT<i>LINE</i><small style="font-size:10px;color:var(--sub);font-weight:700;margin-left:6px;letter-spacing:0">v8</small></div><button class="probtn" id="probtn">PRO</button></header>
 <main>
  <!-- トレーサー -->
  <section class="view on" id="v-tracer">
@@ -116,16 +116,20 @@ td.l,th.l{text-align:left}
     </div>
     <div id="s3" class="hidden">
      <h3>③ ボールが落ちた所をタップ</h3>
-     <p class="sub">ボールが落ちた所か、見えなくなった所をタップ。だいたいでOK、あとで動かせるよ。</p>
+     <p class="sub">ボールが落ちた所をタップ。だいたいでOK、あとで動かせるよ。自動で追いかけた線が出てたら、その先の落ちた所をタップしてね。</p>
+     <button class="big hidden" id="b-endhere">👍 見えてた所までで終わり</button>
      <button class="big sec" data-back="2">← もどる</button>
     </div>
     <div id="s4" class="hidden">
      <h3>④ 形を整える</h3>
      <p class="sub">線のはしっこの丸は、指で動かせるよ。</p>
+     <div id="autobox" class="hidden"><p class="sub" id="autotxt"></p><button class="btn" id="b-mode" style="width:100%">✏️ 手動の形にする</button></div>
+     <div id="manualbox">
      <label class="f">球筋</label>
      <div class="chips" id="shapes"></div>
      <label class="f">高さ</label><input type="range" id="r-h" min="0" max="100" value="55">
-     <label class="f">曲がり（左 ↔ 右）</label><input type="range" id="r-c" min="-100" max="100" value="0">
+     <label class="f">ふくらみ（左 ↔ 右）</label><input type="range" id="r-c" min="-100" max="100" value="0">
+     </div>
      <label class="f">飛んでいる時間 <b id="flt">4.0</b> 秒</label><input type="range" id="r-t" min="10" max="90" value="40">
      <label class="f">線の色・スタイル</label>
      <div class="chips" id="colors"></div>
@@ -190,8 +194,8 @@ td.l,th.l{text-align:left}
 </nav>
 <div class="busy" id="busy"><div id="busymsg">保存中…</div><div class="bar"><b id="busybar"></b></div><div class="sub" id="busysub" style="color:#ccc"></div><button class="btn hidden" id="busycancel" style="margin-top:6px">やめる</button></div>
 <div class="toast" id="toast"></div>
-<script src="config.js?v=7"></script>
-<script src="pro.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="pro.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

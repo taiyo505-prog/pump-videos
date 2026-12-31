@@ -32,7 +32,7 @@ document.addEventListener('sl:pro',function(){proBtn();buildChips();if(cur==='pr
 // ---------- トレーサー ----------
 var cv=$('cv'),dctx=cv.getContext('2d'),ex=document.createElement('canvas'),ectx=ex.getContext('2d'),ctx=dctx,V=null,W=0,H=0;
 var S,step=1,dragging=null,exporting=false,rates=[1,.5,.25],ri=0;
-function fresh(){var u=load('sl-unit','y');S={blob:null,impact:null,p0:null,p1:null,h:55,c:0,ft:4,color:'#FF3B30',style:'glow',club:load('sl-lastclub','7I'),carry:'',unit:u,result:'',shape:'ストレート',info:true,saved:null}}
+function fresh(){var u=load('sl-unit','y');S={track:null,useAuto:true,blob:null,impact:null,p0:null,p1:null,h:55,c:0,ft:4,color:'#FF3B30',style:'glow',club:load('sl-lastclub','7I'),carry:'',unit:u,result:'',shape:'ストレート',info:true,saved:null}}
 fresh();
 
 function openVideo(src,blob){
@@ -62,7 +62,7 @@ function setStep(n){step=n;for(var i=1;i<=4;i++)$('s'+i).classList.toggle('hidde
  $('hint').textContent=n===1?'打つ前のボールをタップ':n===3?'ボールが落ちた所をタップ':'';
  if(n===1||n===3){var st=$('stage').getBoundingClientRect(),hd=document.querySelector('header').offsetHeight;if(st.top<hd||st.bottom>innerHeight)window.scrollBy({top:st.top-hd-8,behavior:'smooth'})}
  if(n===4)syncForm()}
-document.querySelectorAll('[data-back]').forEach(function(b){b.onclick=function(){var n=+b.dataset.back;V.pause();if(n<=2)S.p1=null;if(n<=1){S.p0=null;S.impact=null;V.currentTime=S.ref||0}else if(S.impact!=null)V.currentTime=S.impact;path=null;if(n>2)buildPath();setStep(n)}});
+document.querySelectorAll('[data-back]').forEach(function(b){b.onclick=function(){var n=+b.dataset.back;V.pause();if(n<=2)S.p1=null;if(n<=2&&n<2){}if(n<=1){S.p0=null;S.impact=null;S.track=null;V.currentTime=S.ref||0}else if(S.impact!=null)V.currentTime=S.impact;path=null;if(n>2)buildPath();setStep(n)}});
 
 // 再生まわり
 function dur(){return V&&isFinite(V.duration)?V.duration:0}
@@ -73,7 +73,11 @@ $('b-next').onclick=function(){if(V){V.pause();V.currentTime=Math.min(dur(),V.cu
 $('b-back').onclick=function(){if(V){V.pause();V.currentTime=S.impact!=null?Math.max(0,S.impact-1.5):0}};
 $('b-rate').onclick=function(){ri=(ri+1)%rates.length;if(V)V.playbackRate=rates[ri];this.textContent=rates[ri]+'x'};
 $('b-here').onclick=function(){if(!V)return;V.pause();impactAt(V.currentTime,false)};
-function impactAt(t,auto){S.impact=t;haptic();toast('インパクト：'+t.toFixed(2)+'秒'+(auto?'（ずれてたら直してね）':''));if(S.p1){buildPath();setStep(4);V.currentTime=Math.min(dur(),t+S.ft+0.2)}else{setStep(3);V.currentTime=Math.min(dur()-0.05,t+2)}}
+function impactAt(t,auto){S.impact=t;S.track=null;haptic();busy('ボールを追いかけてるよ…',0,'');busyCancel(function(){trackStop=true});
+ trackBall().catch(function(){S.track=null;return false}).then(function(ok){busy(false);
+  toast(ok?'インパクト '+t.toFixed(2)+'秒・ボールを自動で追いかけたよ':'インパクト '+t.toFixed(2)+'秒（ボールは手で合わせてね）');
+  if(ok){var tr=S.track,T=tr.tl-S.impact;S.ft=Math.round((T+1.5)*10)/10;$('b-endhere').classList.remove('hidden')}else $('b-endhere').classList.add('hidden');
+  buildPath();if(S.p1){buildPath();setStep(4);V.currentTime=Math.min(dur(),t+S.ft+0.2)}else{setStep(3);V.currentTime=Math.min(dur()-0.05,ok?S.track.tl:t+2)}})}
 $('b-auto').onclick=function(){
  if(!V||!S.p0)return;V.pause();busy('ボールが飛び出したコマをさがしてるよ…',null);
  var aud=S.blob&&S.blob.size<=SMALL?Promise.race([findImpact(S.blob),new Promise(function(r){setTimeout(function(){r(null)},12000)})]).catch(function(){return null}):Promise.resolve(null);
@@ -116,24 +120,37 @@ function findImpact(blob){
   })})
 }
 
-// 軌道の形
+// 軌道の形（自動で追いかけた点か、手動の曲線）。点は [x, y, 動画の時刻]
 var path=null;
 function buildPath(){
- if(!S.p0||!S.p1){path=null;return}
- var sx=S.p0.x*W,sy=S.p0.y*H,ex=S.p1.x*W,ey=S.p1.y*H,d=Math.hypot(ex-sx,ey-sy);
- var hh=(S.h/100)*(0.22*H+0.9*d)+H*0.04,lat=(S.c/100)*0.38*W;
- var top=Math.min(sy,ey);
- var p1x=sx+(ex-sx)*0.12+lat*0.55,p1y=top-hh*1.15,p2x=ex+lat,p2y=ey-hh*0.75;
- var pts=[],len=[0],N=140;
- for(var i=0;i<=N;i++){var t=i/N,u=1-t,x=u*u*u*sx+3*u*u*t*p1x+3*u*t*t*p2x+t*t*t*ex,y=u*u*u*sy+3*u*u*t*p1y+3*u*t*t*p2y+t*t*t*ey;pts.push([x,y]);if(i)len.push(len[i-1]+Math.hypot(x-pts[i-1][0],y-pts[i-1][1]))}
- path={pts:pts,len:len,total:len[N]};
+ if(!S.p0||S.impact==null){path=null;return}
+ if(S.track&&S.useAuto){path={pts:autoPts()};return}
+ if(!S.p1){path=null;return}
+ path={pts:manualPts()};
 }
-function ease(t){return 1-Math.pow(1-t,2.3)}
-function strokePath(frac,alpha,editing){
- if(!path)return null;var L=path.total*clamp(frac,0,1),p=path.pts,l=path.len,i,head=p[0];
+function manualPts(){
+ var sx=S.p0.x*W,sy=S.p0.y*H,ex=S.p1.x*W,ey=S.p1.y*H,d=Math.hypot(ex-sx,ey-sy);
+ var hh=(S.h/100)*(0.22*H+0.9*d)+H*0.04,lat=(S.c/100)*0.38*W,top=Math.min(sy,ey);
+ var p1x=sx+(ex-sx)*0.12+lat*0.55,p1y=top-hh*1.15,p2x=ex+lat,p2y=ey-hh*0.75;
+ var pts=[],len=[0],N=140,i;
+ for(i=0;i<=N;i++){var t=i/N,u=1-t,x=u*u*u*sx+3*u*u*t*p1x+3*u*t*t*p2x+t*t*t*ex,y=u*u*u*sy+3*u*u*t*p1y+3*u*t*t*p2y+t*t*t*ey;pts.push([x,y,0]);if(i)len.push(len[i-1]+Math.hypot(x-pts[i-1][0],y-pts[i-1][1]))}
+ for(i=0;i<=N;i++){var f=len[i]/(len[N]||1);pts[i][2]=S.impact+(1-Math.pow(1-f,1/2.3))*S.ft}
+ return pts}
+function pev(c,u){var v=0,q=1;for(var i=0;i<c.length;i++){v+=c[i]*q;q*=u}return v}
+function pdv(c,u){var v=0,q=1;for(var i=1;i<c.length;i++){v+=i*c[i]*q;q*=u}return v}
+function autoPts(){
+ var tr=S.track,pts=tr.pts.map(function(p){return p.slice()}),i,u;
+ if(S.p1){var L=pts[pts.length-1],Lx=L[0],Ly=L[1],vx=tr.vx,vy=tr.vy,ex=S.p1.x*W,ey=S.p1.y*H,Tr=Math.max(0.05,S.ft-(tr.tl-S.impact)),d=Math.hypot(ex-Lx,ey-Ly);
+  if(d>2){var m=Math.hypot(vx,vy)*Tr,mx=1.2*d;if(m>mx){vx*=mx/m;vy*=mx/m}var evx=(ex-Lx)/Tr,evy=(ey-Ly)/Tr;
+   for(i=1;i<=50;i++){u=i/50;var h00=2*u*u*u-3*u*u+1,h10=u*u*u-2*u*u+u,h01=-2*u*u*u+3*u*u,h11=u*u*u-u*u;
+    pts.push([h00*Lx+h10*Tr*vx+h01*ex+h11*Tr*evx,h00*Ly+h10*Tr*vy+h01*ey+h11*Tr*evy,tr.tl+u*Tr])}}}
+ return pts}
+function trackEnd(){var p=S.track.pts[S.track.pts.length-1];return{x:p[0],y:p[1]}}
+function strokeTo(time,alpha,editing){
+ if(!path)return null;var p=path.pts,i,head=p[0];if(time<p[0][2])return null;
  ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';ctx.lineJoin='round';
  ctx.beginPath();ctx.moveTo(p[0][0],p[0][1]);
- for(i=1;i<p.length;i++){if(l[i]>=L){var r=(L-l[i-1])/((l[i]-l[i-1])||1);head=[p[i-1][0]+(p[i][0]-p[i-1][0])*r,p[i-1][1]+(p[i][1]-p[i-1][1])*r];ctx.lineTo(head[0],head[1]);break}ctx.lineTo(p[i][0],p[i][1]);head=p[i]}
+ for(i=1;i<p.length;i++){if(p[i][2]>time){var r=(time-p[i-1][2])/((p[i][2]-p[i-1][2])||1);head=[p[i-1][0]+(p[i][0]-p[i-1][0])*r,p[i-1][1]+(p[i][1]-p[i-1][1])*r,time];ctx.lineTo(head[0],head[1]);break}ctx.lineTo(p[i][0],p[i][1]);head=p[i]}
  var lw=Math.max(3,W/170),st=editing?'solid':S.style;
  if(st==='thick')lw*=1.9;
  if(st==='dash')ctx.setLineDash([lw*2.2,lw*2]);
@@ -141,6 +158,80 @@ function strokePath(frac,alpha,editing){
  ctx.strokeStyle=S.color;ctx.lineWidth=lw;ctx.stroke();
  if(st==='glow'){ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=lw*0.35;ctx.stroke()}
  ctx.restore();return head}
+function pathEnd(){return path?path.pts[path.pts.length-1][2]:0}
+
+// ボールを1コマずつ追いかける（前のコマとの差で、明るくなった小さな点をさがす）
+var CA=[document.createElement('canvas'),document.createElement('canvas')],CX=CA.map(function(c){return c.getContext('2d',{willReadFrequently:true})}),trackStop=false;
+// 窓（x0,y0,w,h）の明るさを読む
+function grayRect(cx,x0,y0,w,h){var d=cx.getImageData(x0,y0,w,h).data,g=new Int16Array(w*h);for(var i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;return g}
+function polyfit(us,vs,ws,deg){var n=deg+1,A=[],B=[],i,j,k;for(i=0;i<n;i++){A.push([]);for(j=0;j<n;j++)A[i].push(0);B.push(0)}
+ for(k=0;k<us.length;k++){var pw=[1];for(i=1;i<2*n;i++)pw.push(pw[i-1]*us[k]);for(i=0;i<n;i++){B[i]+=ws[k]*vs[k]*pw[i];for(j=0;j<n;j++)A[i][j]+=ws[k]*pw[i+j]}}
+ for(i=0;i<n;i++){var m=i;for(j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[m][i]))m=j;var t=A[i];A[i]=A[m];A[m]=t;t=B[i];B[i]=B[m];B[m]=t;if(Math.abs(A[i][i])<1e-12)return null;
+  for(j=i+1;j<n;j++){var f=A[j][i]/A[i][i];for(k=i;k<n;k++)A[j][k]-=f*A[i][k];B[j]-=f*B[i]}}
+ var x=new Array(n);for(i=n-1;i>=0;i--){var sm=B[i];for(k=i+1;k<n;k++)sm-=A[i][k]*x[k];x[i]=sm/A[i][i]}return x}
+function trackBall(){
+ var aw=W,ah=H,dt=1/30,end=Math.min(dur()-0.02,S.impact+6),px0=S.p0.x*aw,py0=S.p0.y*ah,found=[],k=0,prev,tot=Math.max(1,Math.round((end-S.impact)/dt));
+ CA.forEach(function(c){c.width=aw;c.height=ah});trackStop=false;var cur=0;
+ function pick(){
+  var n=found.length,x0,x1,y0,y1,pred=null;
+  if(n===0){x0=px0-0.25*aw;x1=px0+0.25*aw;y0=py0-0.5*ah;y1=py0-Math.max(4,0.015*ah)}
+  else{var L=found[n-1],gap=k-L.k,vx,vy;if(n>=2){var vv=vel();vx=vv[0];vy=vv[1]}else{vx=(L.x-px0)/L.k;vy=(L.y-py0)/L.k}
+   pred={x:L.x+vx*gap,y:L.y+vy*gap};var r=clamp(Math.hypot(vx,vy)*0.5*gap+6,6,45);x0=pred.x-r;x1=pred.x+r;y0=pred.y-r;y1=pred.y+r;
+   if(pred.x<0||pred.x>aw||pred.y<0||pred.y>ah)return 'out'}
+  x0=Math.max(2,Math.floor(x0));x1=Math.min(aw-3,Math.ceil(x1));y0=Math.max(2,Math.floor(y0));y1=Math.min(ah-3,Math.ceil(y1));
+  if(x1<=x0||y1<=y0)return null;
+  var rx=Math.max(0,x0-13),ry=Math.max(0,y0-13),rw=Math.min(aw,x1+14)-rx,rh=Math.min(ah,y1+14)-ry;
+  var G=grayRect(CX[cur],rx,ry,rw,rh),PV=grayRect(CX[1-cur],rx,ry,rw,rh);
+  function at(A,X,Y){return A[(Y-ry)*rw+(X-rx)]}
+  var best=null,x,y,i,j,yy,xx;
+  for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++){if(at(G,x,y)-at(PV,x,y)<14)continue;
+   var sc=0;for(yy=-1;yy<=1;yy++)for(xx=-1;xx<=1;xx++){var dv=at(G,x+xx,y+yy)-at(PV,x+xx,y+yy);if(dv>0)sc+=dv}
+   var w=pred?sc/(1+Math.hypot(x-pred.x,y-pred.y)/6):sc/(1+Math.abs(x-px0)/(0.05*aw));
+   if(!best||w>best.w)best={w:w,sc:sc,x:x,y:y}}
+  if(!best||best.sc<45)return null;
+  // 小さくて丸い点だけ（クラブや体の動きは大きい・細長いので外す）
+  var cnt=0,mx_=0,my_=0,mxx=0,myy=0,mxy=0;for(yy=-12;yy<=12;yy++)for(xx=-12;xx<=12;xx++){x=best.x+xx;y=best.y+yy;if(x<rx||y<ry||x>=rx+rw||y>=ry+rh)continue;
+   if(at(G,x,y)-at(PV,x,y)>best.sc/18){cnt++;mx_+=xx;my_+=yy;mxx+=xx*xx;myy+=yy*yy;mxy+=xx*yy}}
+  if(cnt>(S.refN||40)*3+30)return null;
+  if(cnt>=3){mx_/=cnt;my_/=cnt;var cxx=mxx/cnt-mx_*mx_,cyy=myy/cnt-my_*my_,cxy=mxy/cnt-mx_*my_,tr_=cxx+cyy,dt_=Math.sqrt(Math.max(0,(cxx-cyy)*(cxx-cyy)/4+cxy*cxy)),e1=tr_/2+dt_,e2=Math.max(0.25,tr_/2-dt_);if(Math.sqrt(e1/e2)>3.5)return null}
+  // 急に向きや速さが変わったら別の物
+  if(n>=3){var P=found[n-1],gp=k-P.k,v=vel(),nvx=(best.x-P.x)/gp,nvy=(best.y-P.y)/gp;if(Math.hypot(nvx-v[0],nvy-v[1])>Math.max(4,0.6*Math.hypot(v[0],v[1])))return null;
+   var scs=found.slice(-6).map(function(f){return f.sc}).sort(function(a,b){return a-b});if(best.sc<0.3*scs[scs.length>>1])return null}
+  var sx=0,sy=0,sw=0;for(yy=-3;yy<=3;yy++)for(xx=-3;xx<=3;xx++){x=best.x+xx;y=best.y+yy;if(x<rx||y<ry||x>=rx+rw||y>=ry+rh)continue;var d2=at(G,x,y)-at(PV,x,y);if(d2>0){sx+=x*d2;sy+=y*d2;sw+=d2}}
+  return {x:sx/sw,y:sy/sw,sc:best.sc}}
+ function vel(){var q=found.slice(-5),mk=0,i;for(i=0;i<q.length;i++)mk+=q[i].k;mk/=q.length;var den=0,vx=0,vy=0;for(i=0;i<q.length;i++){var dk=q[i].k-mk;den+=dk*dk;vx+=dk*q[i].x;vy+=dk*q[i].y}den=den||1;return[vx/den,vy/den]}
+ // 1コマ分を処理。'stop' で終わり
+ function handle(t){
+  var kk=(t-S.impact)/dt;if(kk<=k+0.3)return 'skip';k=kk;
+  if(t>end||trackStop||(found.length&&k-found[found.length-1].k>8)||(!found.length&&k>18))return 'stop';
+  busy('ボールを追いかけてるよ…',k/tot,'');
+  cur=1-cur;CX[cur].drawImage(V,0,0,aw,ah);var r=pick();
+  if(r==='out')return 'stop';
+  if(r)found.push({k:k,t:t,x:r.x,y:r.y,sc:r.sc});
+ }
+ function bySeek(){return new Promise(function(res){(function step(){
+  var t=S.impact+(Math.floor(k+0.5)+1)*dt;if(t>end+dt){res();return}
+  seekTo(t).then(function(){if(handle(t)==='stop'){res();return}step()})})()})}
+ // 速い方法：ゆっくり再生しながら1コマずつ受け取る（使えないときはコマ送り）
+ function byPlay(){return new Promise(function(res,rej){
+  var done=false,mu=V.muted,rate=V.playbackRate;
+  function fin(ok){if(done)return;done=true;V.pause();V.playbackRate=rate;V.muted=mu;ok?res():rej()}
+  function cb(now,md){if(done)return;if(handle(md.mediaTime)==='stop'){fin(true);return}V.requestVideoFrameCallback(cb)}
+  V.muted=true;V.playbackRate=0.5;V.requestVideoFrameCallback(cb);
+  V.addEventListener('ended',function(){fin(true)},{once:true});
+  setTimeout(function(){fin(true)},((end-S.impact)/0.5+6)*1000);
+  var pr=V.play();if(pr&&pr.catch)pr.catch(function(){fin(false)})})}
+ return seekTo(S.impact).then(function(){CX[cur].drawImage(V,0,0,aw,ah);
+  if(V.requestVideoFrameCallback&&!window.SL_SEEKTRACK)return byPlay().catch(function(){return bySeek()});
+  return bySeek();
+ }).then(function(){
+  // 最初の動きが上向きで、点が4つ以上あれば採用
+  if(found.length<4||found[found.length-1].y>py0-0.02*ah){S.track=null;return false}
+  var pts=[[px0,py0,S.impact]],i,j;
+  for(i=0;i<found.length;i++){var sx=0,sy=0,sw=0;for(j=-2;j<=2;j++){var f=found[i+j];if(!f)continue;var w=j===0?3:(j===1||j===-1)?2:1;sx+=f.x*w;sy+=f.y*w;sw+=w}pts.push([sx/sw,sy/sw,found[i].t])}
+  var q=found.slice(-5),mk=0;q.forEach(function(f){mk+=f.t});mk/=q.length;var den=0,vx=0,vy=0;q.forEach(function(f){var d=f.t-mk;den+=d*d;vx+=d*f.x;vy+=d*f.y});den=den||1;
+  S.track={tl:found[found.length-1].t,pts:pts,vx:vx/den,vy:vy/den,n:found.length};S.useAuto=true;return true})
+}
 function dot(x,y,r,fill,ring){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=fill;ctx.fill();if(ring){ctx.lineWidth=Math.max(2,W/300);ctx.strokeStyle=ring;ctx.stroke()}}
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 function infoBox(){
@@ -161,8 +252,8 @@ function draw(){
  if(!exporting&&d){$('seek').value=Math.round(t/d*1000);$('tm').textContent=t.toFixed(2)+' / '+d.toFixed(2);$('b-play').textContent=V.paused?'▶':'⏸'}
  var r=Math.max(7,W/70),editing=step===4&&V.paused&&!exporting;
  if(path&&S.impact!=null){
-  if(editing)strokePath(1,0.45,true);
-  if(t>=S.impact-0.0001){var tau=clamp((t-S.impact)/S.ft,0,1),h=strokePath(ease(tau),1,false);if(h&&tau<1&&!editing)dot(h[0],h[1],r*0.55,'#fff')}
+  if(editing||(step===3&&V.paused))strokeTo(Infinity,0.45,true);
+  if(t>=S.impact-0.0001&&!(step===3&&V.paused)){var h=strokeTo(t,1,false);if(h&&t<pathEnd()&&!editing)dot(h[0],h[1],r*0.55,'#fff')}
   if(!editing&&t>=S.impact)infoBox();
  }
  if(!exporting&&V.paused&&step>=1){if(S.p0)dot(S.p0.x*W,S.p0.y*H,r,'rgba(43,212,125,.35)','#2BD47D');if(S.p1)dot(S.p1.x*W,S.p1.y*H,r,'rgba(255,59,48,.35)','#FF3B30')}
@@ -181,7 +272,7 @@ function snap(p){ // タップの近くの白いボールに吸いつく
   if(!n||n>R*R*1.2)return{x:p.x,y:p.y};return{x:(cx-R+sx/n)/W,y:(cy-R+sy/n)/H}}catch(e){return{x:p.x,y:p.y}}}
 cv.addEventListener('pointerdown',function(e){if(!V||exporting)return;var p=cpos(e);
  if(step===1){V.pause();S.p0=snap(p);S.ref=V.currentTime;try{ballRef()}catch(x){S.refN=0}haptic();setStep(2);return}
- if(step===3){S.p1={x:p.x,y:p.y};haptic();buildPath();setStep(4);if(S.impact!=null)V.currentTime=Math.min(dur(),S.impact+S.ft+0.2);return}
+ if(step===3){S.p1={x:p.x,y:p.y};haptic();if(S.track){var T_=S.track.tl-S.impact,te=trackEnd(),lx=te.x,ly=te.y,dd=Math.hypot(S.p1.x*W-lx,S.p1.y*H-ly);S.ft=Math.round((T_+clamp(dd/(0.25*H)*1.6,0.3,3))*10)/10}buildPath();setStep(4);if(S.impact!=null)V.currentTime=Math.min(dur(),S.impact+S.ft+0.2);return}
  if(step===4){var hr=40*p.k,d0=Math.hypot((p.x-S.p0.x)*W,(p.y-S.p0.y)*H),d1=Math.hypot((p.x-S.p1.x)*W,(p.y-S.p1.y)*H);
   if(Math.min(d0,d1)<hr){V.pause();dragging=d0<d1?'p0':'p1';cv.setPointerCapture(e.pointerId);e.preventDefault()}}
 });
@@ -201,10 +292,10 @@ function buildChips(){
  if(!pro()){if(!COLORS.some(function(c){return c[0]===S.color&&c[2]}))S.color='#FF3B30';if(!STYLES.some(function(s){return s[0]===S.style&&s[2]}))S.style='glow'}
 }
 (function(){var c=$('club');CLUBS.forEach(function(k){var o=document.createElement('option');o.value=o.textContent=k;c.appendChild(o)})})();
-function syncForm(){$('r-h').value=S.h;$('r-c').value=S.c;$('r-t').value=Math.round(S.ft*10);$('flt').textContent=S.ft.toFixed(1);$('club').value=S.club;$('carry').value=S.carry;$('unit').value=S.unit;$('showinfo').checked=S.info;buildChips()}
+function syncForm(){var au=!!(S.track&&S.useAuto);$('manualbox').classList.toggle('hidden',au);$('autobox').classList.toggle('hidden',!S.track);$('b-mode').textContent=au?'✏️ 手動の形にする':'🎯 自動の軌道にもどす';$('autotxt').textContent=au?'✅ 動画からボールを自動で追いかけた軌道だよ（'+S.track.n+'コマで検出）':'手動の形になってるよ';$('r-h').value=S.h;$('r-c').value=S.c;$('r-t').value=Math.round(S.ft*10);$('flt').textContent=S.ft.toFixed(1);$('club').value=S.club;$('carry').value=S.carry;$('unit').value=S.unit;$('showinfo').checked=S.info;buildChips()}
 $('r-h').oninput=function(){S.h=+this.value;buildPath()};
 $('r-c').oninput=function(){S.c=+this.value;S.shape='';buildPath();buildChips()};
-$('r-t').oninput=function(){S.ft=this.value/10;$('flt').textContent=S.ft.toFixed(1)};
+$('r-t').oninput=function(){S.ft=this.value/10;$('flt').textContent=S.ft.toFixed(1);buildPath()};
 $('club').onchange=function(){S.club=this.value;save('sl-lastclub',S.club)};
 $('carry').oninput=function(){S.carry=this.value.replace(/[^0-9]/g,'').slice(0,3)};
 $('unit').onchange=function(){S.unit=this.value;save('sl-unit',S.unit)};
@@ -213,7 +304,7 @@ $('b-prev2').onclick=function(){if(!V)return;V.currentTime=Math.max(0,S.impact-1
 
 // 記録
 function thumb(){var o=document.createElement('canvas'),k=200/Math.max(W,H);o.width=Math.round(W*k);o.height=Math.round(H*k);
- ctx=ectx;ctx.drawImage(V,0,0,W,H);strokePath(1,1,false);ctx=dctx;o.getContext('2d').drawImage(ex,0,0,o.width,o.height);return o.toDataURL('image/jpeg',0.6)}
+ ctx=ectx;ctx.drawImage(V,0,0,W,H);strokeTo(Infinity,1,false);ctx=dctx;o.getContext('2d').drawImage(ex,0,0,o.width,o.height);return o.toDataURL('image/jpeg',0.6)}
 function saveShot(quiet){
  var shots=load('sl-shots',[]);
  if(S.saved){var s=shots.find(function(x){return x.id===S.saved});if(s){Object.assign(s,{club:S.club,carry:+S.carry||0,unit:S.unit,result:S.result,shape:S.shape||shapeName(),thumb:thumb()});save('sl-shots',shots);if(!quiet)toast('記録を更新したよ');return true}}
@@ -222,6 +313,8 @@ function saveShot(quiet){
  if(save('sl-shots',shots)){S.saved=id;if(!quiet)toast('記録に保存したよ');return true}return false}
 function shapeName(){var c=S.c;return c>55?'フック':c>15?'ドロー':c<-55?'スライス':c<-15?'フェード':'ストレート'}
 $('b-save').onclick=function(){saveShot(false)};
+$('b-mode').onclick=function(){S.useAuto=!S.useAuto;buildPath();syncForm()};
+$('b-endhere').onclick=function(){if(!S.track)return;var te=trackEnd();S.p1={x:te.x/W,y:te.y/H};S.ft=Math.round((S.track.tl-S.impact+0.05)*10)/10;buildPath();setStep(4);V.currentTime=Math.min(dur(),S.track.tl)};
 
 // 動画の書き出し
 function busyCancel(f){var c=$('busycancel');c.classList.toggle('hidden',!f);c.onclick=f}
@@ -249,7 +342,7 @@ $('b-export').onclick=function(){
 };
 function exportImage(){ // 動画を書き出せない端末では、軌道を描いた画像を保存する
  V.pause();V.currentTime=Math.min(dur(),S.impact+S.ft);V.addEventListener('seeked',function once(){V.removeEventListener('seeked',once);
-  ctx=ectx;ctx.drawImage(V,0,0,W,H);strokePath(1,1,false);infoBox();watermark();ctx=dctx;ex.toBlob(function(b){saveShot(true);shareFile(b,'shotline-'+Date.now()+'.jpg')},'image/jpeg',0.92)})}
+  ctx=ectx;ctx.drawImage(V,0,0,W,H);strokeTo(Infinity,1,false);infoBox();watermark();ctx=dctx;ex.toBlob(function(b){saveShot(true);shareFile(b,'shotline-'+Date.now()+'.jpg')},'image/jpeg',0.92)})}
 function shareFile(blob,name){
  var P=native&&Cap.Plugins;
  if(P&&P.Filesystem&&P.Share){var fr=new FileReader();fr.onload=function(){var b64=String(fr.result).split(',')[1];
@@ -343,5 +436,5 @@ $('b-saveround').onclick=function(){RD.name=$('rc-name').value.trim();RD.date=$(
 $('b-delround').onclick=function(){if(!confirm('このラウンドを消す？'))return;var rs=rounds();rs.splice(RD.idx,1);save('sl-rounds',rs);renderRounds()};
 
 proBtn();buildChips();
-window.SL_TEST={setSmall:function(v){SMALL=v},S:function(){return S},step:function(){return step},path:function(){return path}};
+window.SL_TEST={track:function(){return S.track},setSmall:function(v){SMALL=v},S:function(){return S},step:function(){return step},path:function(){return path}};
 })();
