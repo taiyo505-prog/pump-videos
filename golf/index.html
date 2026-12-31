@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0B1510">
+<title>SHOTLINE ゴルフ弾道トレーサー</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{--bg:#0B1510;--card:#13221A;--line:#21382B;--ink:#EAF5EE;--sub:#8FA898;--acc:#2BD47D;--red:#FF3B30;--gold:#F5C542}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;font-size:15px}
+body{padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(11,21,16,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.logo{font-weight:900;letter-spacing:.06em;font-size:19px}.logo i{font-style:normal;color:var(--red)}
+.probtn{border:0;border-radius:99px;padding:7px 13px;font-weight:800;background:linear-gradient(135deg,#F5C542,#FF8A3D);color:#241500;font-size:13px}
+.probtn.on{background:var(--card);color:var(--gold);border:1px solid var(--gold)}
+main{max-width:640px;margin:0 auto;padding:12px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+h2{font-size:17px;margin:0 0 8px}h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--sub);font-size:13px;line-height:1.55}
+button{font:inherit;cursor:pointer}
+.big{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:15px;font-weight:800;font-size:16px;background:var(--acc);color:#04210F;margin-top:8px}
+.big.sec{background:#1C3226;color:var(--ink)}.big.red{background:var(--red);color:#fff}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.btn{border:1px solid var(--line);background:#1A2D22;color:var(--ink);border-radius:11px;padding:10px 8px;font-weight:700;font-size:14px}
+.btn.on{background:var(--acc);color:#04210F;border-color:var(--acc)}
+.btn:disabled{opacity:.4}
+.stage{position:relative;background:#000;border-radius:14px;overflow:hidden;touch-action:none}
+.stage canvas{display:block;width:100%;height:auto}
+.hint{position:absolute;left:10px;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;text-align:center;pointer-events:none}
+.hint:empty{display:none}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.tl{display:flex;align-items:center;gap:8px;margin:10px 0 4px}.tl span{font-variant-numeric:tabular-nums;font-size:12px;color:var(--sub);min-width:76px;text-align:right}
+.ctrl{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.steps{display:flex;gap:6px;margin-bottom:10px}.steps b{flex:1;height:5px;border-radius:9px;background:var(--line)}.steps b.on{background:var(--acc)}
+label.f{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+select,input[type=text],input[type=number],input[type=date]{width:100%;background:#0F1C15;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);background:#0F1C15;color:var(--ink);border-radius:99px;padding:7px 12px;font-size:13px;font-weight:700}
+.chip.on{background:var(--acc);color:#04210F;border-color:var(--acc)}
+.sw{width:30px;height:30px;border-radius:50%;border:3px solid transparent;position:relative}.sw.on{border-color:#fff}
+.sw.lock::after{content:'🔒';position:absolute;right:-6px;top:-8px;font-size:12px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(11,21,16,.96);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--sub);padding:9px 0 8px;font-size:11px;font-weight:700}
+nav button i{display:block;font-style:normal;font-size:21px;margin-bottom:2px}
+nav button.on{color:var(--acc)}
+.shot{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.shot:first-child{border-top:0}.shot img{width:64px;height:64px;object-fit:cover;border-radius:10px;background:#000}
+.shot .m{flex:1;min-width:0}.shot .t{font-weight:800}.shot .x{border:0;background:none;color:var(--sub);font-size:18px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 4px;text-align:center;border-bottom:1px solid var(--line)}th{color:var(--sub);font-weight:700}
+td.l,th.l{text-align:left}
+.num{font-size:28px;font-weight:900}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.kpis div{background:#0F1C15;border-radius:12px;padding:10px 4px}.kpis small{display:block;color:var(--sub);font-size:11px}
+.hole{display:grid;grid-template-columns:34px 54px 1fr 1fr 40px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.step{display:flex;align-items:center;justify-content:space-between;background:#0F1C15;border-radius:10px;border:1px solid var(--line)}
+.step button{border:0;background:none;color:var(--ink);font-size:18px;width:30px;height:36px}.step b{font-size:16px}
+.hole select{padding:7px 4px}.hole input{width:22px;height:22px;accent-color:var(--acc)}
+.lockbox{text-align:center;padding:26px 14px}.lockbox .num{font-size:40px}
+.pf div{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.pf div:first-child{border-top:0}.pf i{font-style:normal;font-size:22px}
+.plan{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;border:1px solid var(--line);background:#0F1C15;color:var(--ink);border-radius:14px;padding:14px;margin-top:8px;font-weight:800}
+.plan.best{border-color:var(--gold)}.plan small{display:block;color:var(--sub);font-weight:500;font-size:12px}
+.tag{display:inline-block;background:var(--gold);color:#241500;border-radius:6px;padding:1px 6px;font-size:11px;margin-left:6px}
+.busy{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:#fff;font-weight:800;text-align:center;padding:20px}
+.busy.on{display:flex}.bar{width:220px;height:8px;border-radius:9px;background:#333;overflow:hidden}.bar b{display:block;height:100%;width:0;background:var(--acc)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.cmp .slot{background:#000;border-radius:12px;overflow:hidden;position:relative;min-height:160px;display:flex;align-items:center;justify-content:center}
+.cmp video{width:100%;display:block}.cmp .lab{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);border-radius:6px;padding:2px 7px;font-size:11px;font-weight:800}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#fff;color:#111;border-radius:99px;padding:9px 16px;font-weight:800;font-size:13px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="logo">SHOT<i>LINE</i></div><button class="probtn" id="probtn">PRO</button></header>
+<main>
+ <!-- トレーサー -->
+ <section class="view on" id="v-tracer">
+  <div id="pick">
+   <div class="card">
+    <h2>🎯 弾道を赤い線で見える化</h2>
+    <p class="sub">ショットの動画に、ボールの軌道を線で重ねられるよ。<br>うしろから（飛球線の後方から）撮った動画がいちばんきれいに出る。</p>
+    <button class="big" id="b-cam">📹 撮影する</button>
+    <button class="big sec" id="b-lib">🖼 動画を選ぶ</button>
+    <button class="big sec" id="b-demo">▶ サンプル動画で試す</button>
+    <input type="file" id="f-cam" accept="video/*" capture="environment" class="hidden">
+    <input type="file" id="f-lib" accept="video/*" class="hidden">
+   </div>
+   <div class="card">
+    <h3>きれいに撮るコツ</h3>
+    <p class="sub">・スマホを縦にして、ボールのうしろ2〜3mに固定（三脚があると最高）<br>・ボールと目標が同じ画面に入るように<br>・打つ2秒前から、ボールが落ちるまで撮る</p>
+   </div>
+  </div>
+  <div id="edit" class="hidden">
+   <div class="stage" id="stage"><canvas id="cv"></canvas><div class="hint" id="hint"></div></div>
+   <div class="tl"><input type="range" id="seek" min="0" max="1000" value="0"><span id="tm">0.00 / 0.00</span></div>
+   <div class="ctrl">
+    <button class="btn" id="b-back">⏪</button><button class="btn" id="b-prev">−1コマ</button><button class="btn" id="b-play">▶</button><button class="btn" id="b-next">+1コマ</button><button class="btn" id="b-rate">1x</button>
+   </div>
+   <div class="card" style="margin-top:12px">
+    <div class="steps"><b></b><b></b><b></b><b></b></div>
+    <div id="s1">
+     <h3>① 打った瞬間（インパクト）を合わせる</h3>
+     <p class="sub">打球音から自動で見つけるよ。ずれてたら、コマ送りで合わせてから「ここがインパクト」を押してね。</p>
+     <button class="big" id="b-auto">🔊 音で自動で見つける</button>
+     <button class="big sec" id="b-here">📍 ここがインパクト</button>
+    </div>
+    <div id="s2" class="hidden">
+     <h3>② ボールをタップ</h3>
+     <p class="sub">動画の上で、打つ前のボールをタップしてね（白いボールに自動で吸いつくよ）。</p>
+     <button class="big sec" data-back="1">← もどる</button>
+    </div>
+    <div id="s3" class="hidden">
+     <h3>③ ボールが落ちた所をタップ</h3>
+     <p class="sub">ボールが落ちた所か、見えなくなった所をタップ。だいたいでOK、あとで動かせるよ。</p>
+     <button class="big sec" data-back="2">← もどる</button>
+    </div>
+    <div id="s4" class="hidden">
+     <h3>④ 形を整える</h3>
+     <p class="sub">線のはしっこの丸は、指で動かせるよ。</p>
+     <label class="f">球筋</label>
+     <div class="chips" id="shapes"></div>
+     <label class="f">高さ</label><input type="range" id="r-h" min="0" max="100" value="55">
+     <label class="f">曲がり（左 ↔ 右）</label><input type="range" id="r-c" min="-100" max="100" value="0">
+     <label class="f">飛んでいる時間 <b id="flt">4.0</b> 秒</label><input type="range" id="r-t" min="10" max="90" value="40">
+     <label class="f">線の色・スタイル</label>
+     <div class="chips" id="colors"></div>
+     <div class="chips" id="styles" style="margin-top:8px"></div>
+     <label class="f">クラブ</label><select id="club"></select>
+     <div class="row"><div><label class="f">キャリー</label><input type="number" id="carry" inputmode="numeric" placeholder="例 150"></div><div><label class="f">単位</label><select id="unit"><option value="y">ヤード</option><option value="m">メートル</option></select></div></div>
+     <label class="f">結果</label><div class="chips" id="results"></div>
+     <label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="showinfo" checked style="width:20px;height:20px;accent-color:var(--acc)">動画にクラブと飛距離を表示</label>
+     <button class="big" id="b-prev2">▶ プレビュー</button>
+     <button class="big red" id="b-export">💾 動画で保存・シェア</button>
+     <button class="big sec" id="b-save">📒 記録だけ保存</button>
+     <button class="big sec" data-back="1">↺ インパクトからやり直す</button>
+    </div>
+    <button class="big sec" id="b-close" style="margin-top:14px">✕ 別の動画にする</button>
+   </div>
+  </div>
+ </section>
+
+ <!-- 記録 -->
+ <section class="view" id="v-log">
+  <div class="card"><h2>📊 クラブ別の飛距離</h2><div id="stats"></div></div>
+  <div class="card"><h2>📒 ショットの記録</h2><div class="chips" id="logfilter" style="margin-bottom:8px"></div><div id="shots"></div></div>
+ </section>
+
+ <!-- 比較 -->
+ <section class="view" id="v-cmp">
+  <div class="card">
+   <h2>🎬 スイングをならべて比較</h2>
+   <p class="sub">2本の動画を、インパクトのタイミングをそろえて同時に再生。前と今、プロと自分を見くらべよう。</p>
+   <div id="cmpbody"></div>
+  </div>
+ </section>
+
+ <!-- スコア -->
+ <section class="view" id="v-score">
+  <div id="sc-list">
+   <div class="card"><h2>🏌️ スコア</h2><div id="sc-kpi"></div><button class="big" id="b-newround">＋ 新しいラウンド</button></div>
+   <div class="card"><h3>ラウンドの記録</h3><div id="rounds"></div></div>
+  </div>
+  <div id="sc-edit" class="hidden">
+   <div class="card">
+    <label class="f">コース名</label><input type="text" id="rc-name" placeholder="例 〇〇カントリークラブ">
+    <label class="f">日付</label><input type="date" id="rc-date">
+    <div id="rc-sum" style="margin-top:12px"></div>
+   </div>
+   <div class="card"><div class="hole" style="border-top:0;color:var(--sub);font-size:12px;font-weight:700"><span>H</span><span>PAR</span><span>打数</span><span>パット</span><span>FW</span></div><div id="holes"></div></div>
+   <button class="big" id="b-saveround">保存する</button>
+   <button class="big sec" id="b-cancelround">やめる</button>
+   <button class="big sec hidden" id="b-delround" style="color:#FF8A80">このラウンドを消す</button>
+  </div>
+ </section>
+
+ <!-- PRO -->
+ <section class="view" id="v-pro"><div id="probody"></div></section>
+</main>
+
+<nav>
+ <button class="on" data-v="tracer"><i>🎯</i>トレーサー</button>
+ <button data-v="log"><i>📒</i>記録</button>
+ <button data-v="cmp"><i>🎬</i>比較</button>
+ <button data-v="score"><i>🏌️</i>スコア</button>
+</nav>
+<div class="busy" id="busy"><div id="busymsg">保存中…</div><div class="bar"><b id="busybar"></b></div><div class="sub" id="busysub" style="color:#ccc"></div></div>
+<div class="toast" id="toast"></div>
+<script src="config.js"></script>
+<script src="pro.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
