@@ -59,9 +59,10 @@ $('b-close').onclick=closeVideo;
 
 function setStep(n){step=n;for(var i=1;i<=4;i++)$('s'+i).classList.toggle('hidden',i!==n);
  document.querySelectorAll('.steps b').forEach(function(b,i){b.classList.toggle('on',i<n)});
- $('hint').textContent=n===2?'打つ前のボールをタップ':n===3?'ボールが落ちた所をタップ':'';
+ $('hint').textContent=n===1?'打つ前のボールをタップ':n===3?'ボールが落ちた所をタップ':'';
+ if(n===1||n===3){var st=$('stage').getBoundingClientRect(),hd=document.querySelector('header').offsetHeight;if(st.top<hd||st.bottom>innerHeight)window.scrollBy({top:st.top-hd-8,behavior:'smooth'})}
  if(n===4)syncForm()}
-document.querySelectorAll('[data-back]').forEach(function(b){b.onclick=function(){var n=+b.dataset.back;if(n<=2)S.p1=null;if(n<=1)S.p0=null;if(n===1&&S.impact!=null)V.currentTime=S.impact;setStep(n)}});
+document.querySelectorAll('[data-back]').forEach(function(b){b.onclick=function(){var n=+b.dataset.back;V.pause();if(n<=2)S.p1=null;if(n<=1){S.p0=null;S.impact=null;V.currentTime=S.ref||0}else if(S.impact!=null)V.currentTime=S.impact;path=null;if(n>2)buildPath();setStep(n)}});
 
 // 再生まわり
 function dur(){return V&&isFinite(V.duration)?V.duration:0}
@@ -71,37 +72,33 @@ $('b-prev').onclick=function(){if(V){V.pause();V.currentTime=Math.max(0,V.curren
 $('b-next').onclick=function(){if(V){V.pause();V.currentTime=Math.min(dur(),V.currentTime+1/30)}};
 $('b-back').onclick=function(){if(V){V.pause();V.currentTime=S.impact!=null?Math.max(0,S.impact-1.5):0}};
 $('b-rate').onclick=function(){ri=(ri+1)%rates.length;if(V)V.playbackRate=rates[ri];this.textContent=rates[ri]+'x'};
-$('b-here').onclick=function(){if(!V)return;V.pause();S.impact=V.currentTime;haptic();toast('インパクト：'+S.impact.toFixed(2)+'秒');setStep(S.p0?(S.p1?4:3):2)};
+$('b-here').onclick=function(){if(!V)return;V.pause();impactAt(V.currentTime,false)};
+function impactAt(t,auto){S.impact=t;haptic();toast('インパクト：'+t.toFixed(2)+'秒'+(auto?'（ずれてたら直してね）':''));if(S.p1){buildPath();setStep(4);V.currentTime=Math.min(dur(),t+S.ft+0.2)}else{setStep(3);V.currentTime=Math.min(dur()-0.05,t+2)}}
 $('b-auto').onclick=function(){
- if(!V)return;
- if(AG&&AG.v!==V)AG=null;var ag=audioGraph();if(ag)try{ag.ac.resume()}catch(e){}
- try{var pp=V.play();V.pause();if(pp&&pp.catch)pp.catch(function(){})}catch(e){}
- function hit(t){busy(false);if(t==null){toast('音が見つからなかった。手で合わせてね');return}
-  V.pause();V.currentTime=t;S.impact=t;haptic();toast('インパクト：'+t.toFixed(2)+'秒（ずれてたら直してね）');setStep(S.p0?(S.p1?4:3):2)}
- if(S.blob&&S.blob.size<=SMALL){busy('打球音をさがしてるよ…',null);
-  Promise.race([findImpact(S.blob),new Promise(function(r,j){setTimeout(j,12000)})]).then(function(t){if(t!=null)hit(t);else listenImpact().then(hit)}).catch(function(){listenImpact().then(hit)});return}
- listenImpact().then(hit);
+ if(!V||!S.p0)return;V.pause();busy('ボールが飛び出したコマをさがしてるよ…',null);
+ var aud=S.blob&&S.blob.size<=SMALL?Promise.race([findImpact(S.blob),new Promise(function(r){setTimeout(function(){r(null)},12000)})]).catch(function(){return null}):Promise.resolve(null);
+ aud.then(function(ta){return findLaunch(ta)}).then(function(t){busy(false);
+  if(t==null){toast('見つけられなかった。コマ送りで合わせてね');V.currentTime=S.ref||0;return}
+  V.currentTime=t;impactAt(t,true)}).catch(function(){busy(false);toast('見つけられなかった。コマ送りで合わせてね')});
 };
-// 重い動画用：動画を音なしで再生しながら、いちばん急に大きくなる音の時刻をさがす
-function listenImpact(){return new Promise(function(res){
- if(AG&&AG.v!==V)AG=null;var ag=audioGraph();
- if(!ag||!ag.ac.createScriptProcessor){res(null);return}
- try{ag.ac.resume()}catch(e){}
- var sp=ag.ac.createScriptProcessor(1024,1,1),mute=ag.ac.createGain(),best=0,bt=null,base=0,stopped=false;mute.gain.value=0;
- try{ag.src.disconnect(ag.ac.destination)}catch(e){}
- ag.src.connect(sp);sp.connect(mute);mute.connect(ag.ac.destination);
- sp.onaudioprocess=function(e){var d=e.inputBuffer.getChannelData(0),n=d.length,sr=e.inputBuffer.sampleRate,win=Math.max(1,Math.round(sr*0.004)),now=V.currentTime,k,j;
-  for(k=0;k+win<=n;k+=win){var mx=0;for(j=k;j<k+win;j++){var v=d[j]<0?-d[j]:d[j];if(v>mx)mx=v}
-   var t=now-(n-k)/sr*V.playbackRate,sc=mx-base*1.5;if(t>0.15&&sc>best){best=sc;bt=t}base=base*0.96+mx*0.04}};
- function stop(){if(stopped)return;stopped=true;V.pause();V.playbackRate=rates[ri];sp.onaudioprocess=null;
-  try{ag.src.disconnect(sp);sp.disconnect();mute.disconnect()}catch(e){}try{ag.src.connect(ag.ac.destination)}catch(e){}
-  busyCancel(null);res(best>0.04?Math.max(0,bt-0.03):null)}
- busy('打球音を聞いてるよ…',0,'動画の長さぶん時間がかかるよ');busyCancel(function(){best=0;stop()});
- V.pause();V.playbackRate=1;V.currentTime=0;
- V.play().then(function(){(function tick(){if(stopped)return;var d=dur();busy('打球音を聞いてるよ…',d?V.currentTime/d:0,'動画の長さぶん時間がかかるよ');
-  if(V.ended||(d&&V.currentTime>=d-0.05)){setTimeout(stop,200);return}requestAnimationFrame(tick)})()}).catch(function(){stop()});
-})}
-// 打球音（いちばん急に大きくなる音）の時刻をさがす
+// ボールがあるか（タップした場所の明るい点の数で見る）
+function seekTo(t){return new Promise(function(res){var d=false;function f(){if(d)return;d=true;V.removeEventListener('seeked',f);requestAnimationFrame(function(){setTimeout(res,20)})}V.addEventListener('seeked',f);V.currentTime=clamp(t,0,dur());setTimeout(f,2000)})}
+var BP=document.createElement('canvas'),BX=BP.getContext('2d');
+function brightCount(thr){var R=Math.max(6,Math.round(W*0.02)),cx=Math.round(S.p0.x*W),cy=Math.round(S.p0.y*H);BP.width=BP.height=R*2;
+ BX.drawImage(V,(cx-R)*V.videoWidth/W,(cy-R)*V.videoHeight/H,R*2*V.videoWidth/W,R*2*V.videoHeight/H,0,0,R*2,R*2);
+ var d=BX.getImageData(0,0,R*2,R*2).data,mx=0,n=0,i,l;for(i=0;i<d.length;i+=4){l=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2];if(l>mx)mx=l;if(thr!=null&&l>thr)n++}return thr==null?mx:n}
+function ballRef(){var mx=brightCount(null);S.thr=Math.max(140,mx-35);S.refN=brightCount(S.thr)}
+function present(t){return seekTo(t).then(function(){return brightCount(S.thr)>=Math.max(2,S.refN*0.35)})}
+// 打球音の時刻（あれば）のまわりで、ボールがあるコマ→ないコマの境目を二分探索する
+function findLaunch(ta){
+ var lo,hi,ref=S.ref||0;
+ function search(){if(hi-lo<=1/40)return Promise.resolve(Math.max(ref,hi-1/60));var m=(lo+hi)/2;return present(m).then(function(p){if(p)lo=m;else hi=m;return search()})}
+ function full(){lo=ref;hi=dur()-0.05;return present(lo).then(function(p){if(!p)return null;return present(hi).then(function(q){return q?null:search()})})}
+ if(!S.refN)return ta;
+ if(ta==null)return full();
+ lo=Math.max(ref,ta-0.35);hi=Math.min(dur()-0.05,ta+0.35);
+ return present(lo).then(function(p){return p?present(hi).then(function(q){return q?ta:search()}):ta});
+}
 var SMALL=40e6;
 function findImpact(blob){
  if(blob.size>SMALL)return Promise.resolve(null);
@@ -168,7 +165,7 @@ function draw(){
   if(t>=S.impact-0.0001){var tau=clamp((t-S.impact)/S.ft,0,1),h=strokePath(ease(tau),1,false);if(h&&tau<1&&!editing)dot(h[0],h[1],r*0.55,'#fff')}
   if(!editing&&t>=S.impact)infoBox();
  }
- if(!exporting&&step>=2&&V.paused){if(S.p0)dot(S.p0.x*W,S.p0.y*H,r,'rgba(43,212,125,.35)','#2BD47D');if(S.p1)dot(S.p1.x*W,S.p1.y*H,r,'rgba(255,59,48,.35)','#FF3B30')}
+ if(!exporting&&V.paused&&step>=1){if(S.p0)dot(S.p0.x*W,S.p0.y*H,r,'rgba(43,212,125,.35)','#2BD47D');if(S.p1)dot(S.p1.x*W,S.p1.y*H,r,'rgba(255,59,48,.35)','#FF3B30')}
  if(editing&&S.info)infoBox();
  if(exporting||editing)watermark();
  ctx=dctx;
@@ -178,13 +175,13 @@ requestAnimationFrame(draw);
 // タップ・ドラッグ
 function cpos(e){var b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/b.width,y:(e.clientY-b.top)/b.height,k:W/b.width}}
 function snap(p){ // タップの近くの白いボールに吸いつく
- try{var o=document.createElement('canvas'),R=Math.round(W*0.035),cx=Math.round(p.x*W),cy=Math.round(p.y*H);o.width=o.height=R*2;var c=o.getContext('2d');c.drawImage(V,cx-R,cy-R,R*2,R*2,0,0,R*2,R*2);
+ try{var o=document.createElement('canvas'),R=Math.round(W*0.035),cx=Math.round(p.x*W),cy=Math.round(p.y*H);o.width=o.height=R*2;var c=o.getContext('2d');var sx_=V.videoWidth/W,sy_=V.videoHeight/H;c.drawImage(V,(cx-R)*sx_,(cy-R)*sy_,R*2*sx_,R*2*sy_,0,0,R*2,R*2);
   var d=c.getImageData(0,0,R*2,R*2).data,mx=0,i,L=[];for(i=0;i<d.length;i+=4){var l=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2];L.push(l);if(l>mx)mx=l}
   if(mx<175)return{x:p.x,y:p.y};var sx=0,sy=0,n=0;for(i=0;i<L.length;i++)if(L[i]>mx-28){sx+=i%(R*2);sy+=Math.floor(i/(R*2));n++}
   if(!n||n>R*R*1.2)return{x:p.x,y:p.y};return{x:(cx-R+sx/n)/W,y:(cy-R+sy/n)/H}}catch(e){return{x:p.x,y:p.y}}}
 cv.addEventListener('pointerdown',function(e){if(!V||exporting)return;var p=cpos(e);
- if(step===2){V.pause();S.p0=snap(p);haptic();setStep(S.p1?4:3);buildPath();return}
- if(step===3){S.p1=p;haptic();buildPath();setStep(4);if(S.impact!=null)V.currentTime=Math.min(dur(),S.impact+S.ft+0.2);return}
+ if(step===1){V.pause();S.p0=snap(p);S.ref=V.currentTime;try{ballRef()}catch(x){S.refN=0}haptic();setStep(2);return}
+ if(step===3){S.p1={x:p.x,y:p.y};haptic();buildPath();setStep(4);if(S.impact!=null)V.currentTime=Math.min(dur(),S.impact+S.ft+0.2);return}
  if(step===4){var hr=40*p.k,d0=Math.hypot((p.x-S.p0.x)*W,(p.y-S.p0.y)*H),d1=Math.hypot((p.x-S.p1.x)*W,(p.y-S.p1.y)*H);
   if(Math.min(d0,d1)<hr){V.pause();dragging=d0<d1?'p0':'p1';cv.setPointerCapture(e.pointerId);e.preventDefault()}}
 });

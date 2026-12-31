@@ -76,7 +76,7 @@ td.l,th.l{text-align:left}
 </style>
 </head>
 <body>
-<header><div class="logo">SHOT<i>LINE</i></div><button class="probtn" id="probtn">PRO</button></header>
+<header><div class="logo">SHOT<i>LINE</i><small style="font-size:10px;color:var(--sub);font-weight:700;margin-left:6px;letter-spacing:0">v7</small></div><button class="probtn" id="probtn">PRO</button></header>
 <main>
  <!-- トレーサー -->
  <section class="view on" id="v-tracer">
@@ -104,15 +104,15 @@ td.l,th.l{text-align:left}
    <div class="card" style="margin-top:12px">
     <div class="steps"><b></b><b></b><b></b><b></b></div>
     <div id="s1">
-     <h3>① 打った瞬間（インパクト）を合わせる</h3>
-     <p class="sub">打球音から自動で見つけるよ。ずれてたら、コマ送りで合わせてから「ここがインパクト」を押してね。</p>
-     <button class="big" id="b-auto">🔊 音で自動で見つける</button>
-     <button class="big sec" id="b-here">📍 ここがインパクト</button>
+     <h3>① ボールをタップ</h3>
+     <p class="sub">打つ前のボールを、動画の上でタップしてね（白いボールに自動で吸いつくよ）。ボールが見えてなかったら、少し再生して止めてからタップ。</p>
     </div>
     <div id="s2" class="hidden">
-     <h3>② ボールをタップ</h3>
-     <p class="sub">動画の上で、打つ前のボールをタップしてね（白いボールに自動で吸いつくよ）。</p>
-     <button class="big sec" data-back="1">← もどる</button>
+     <h3>② 打った瞬間（インパクト）を見つける</h3>
+     <p class="sub">ボールが飛び出したコマを自動で見つけるよ。ずれてたら、コマ送りで合わせて「ここがインパクト」を押してね。</p>
+     <button class="big" id="b-auto">🔍 自動で見つける</button>
+     <button class="big sec" id="b-here">📍 ここがインパクト</button>
+     <button class="big sec" data-back="1">← ボールをタップしなおす</button>
     </div>
     <div id="s3" class="hidden">
      <h3>③ ボールが落ちた所をタップ</h3>
@@ -137,7 +137,7 @@ td.l,th.l{text-align:left}
      <button class="big" id="b-prev2">▶ プレビュー</button>
      <button class="big red" id="b-export">💾 動画で保存・シェア</button>
      <button class="big sec" id="b-save">📒 記録だけ保存</button>
-     <button class="big sec" data-back="1">↺ インパクトからやり直す</button>
+     <button class="big sec" data-back="1">↺ 最初からやり直す</button>
     </div>
     <button class="big sec" id="b-close" style="margin-top:14px">✕ 別の動画にする</button>
    </div>
@@ -190,8 +190,8 @@ td.l,th.l{text-align:left}
 </nav>
 <div class="busy" id="busy"><div id="busymsg">保存中…</div><div class="bar"><b id="busybar"></b></div><div class="sub" id="busysub" style="color:#ccc"></div><button class="btn hidden" id="busycancel" style="margin-top:6px">やめる</button></div>
 <div class="toast" id="toast"></div>
-<script src="config.js"></script>
-<script src="pro.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=7"></script>
+<script src="pro.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
