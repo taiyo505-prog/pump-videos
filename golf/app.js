@@ -30,7 +30,7 @@ function proBtn(){var b=$('probtn');b.classList.toggle('on',pro());b.textContent
 document.addEventListener('sl:pro',function(){proBtn();buildChips();if(cur==='pro')SL_PRO.render($('probody'));if(cur==='log')renderLog();if(cur==='cmp')renderCmp()});
 
 // ---------- トレーサー ----------
-var cv=$('cv'),ctx=cv.getContext('2d'),V=null,W=0,H=0;
+var cv=$('cv'),dctx=cv.getContext('2d'),ex=document.createElement('canvas'),ectx=ex.getContext('2d'),ctx=dctx,V=null,W=0,H=0;
 var S,step=1,dragging=null,exporting=false,rates=[1,.5,.25],ri=0;
 function fresh(){var u=load('sl-unit','y');S={blob:null,impact:null,p0:null,p1:null,h:55,c:0,ft:4,color:'#FF3B30',style:'glow',club:load('sl-lastclub','7I'),carry:'',unit:u,result:'',shape:'ストレート',info:true,saved:null}}
 fresh();
@@ -38,12 +38,11 @@ fresh();
 function openVideo(src,blob){
  if(V){V.pause();V.removeAttribute('src');V.load();V.remove()}
  fresh();S.blob=blob;
- V=document.createElement('video');V.setAttribute('playsinline','');V.setAttribute('webkit-playsinline','');V.preload='auto';V.crossOrigin='anonymous';
- V.style.cssText='position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
- $('stage').appendChild(V);
+ V=document.createElement('video');V.setAttribute('playsinline','');V.setAttribute('webkit-playsinline','');V.preload='auto';
+ $('vw').insertBefore(V,cv);
  V.addEventListener('loadedmetadata',function(){
   var vw=V.videoWidth||720,vh=V.videoHeight||1280,k=Math.min(1,1280/Math.max(vw,vh));
-  W=cv.width=Math.round(vw*k/2)*2;H=cv.height=Math.round(vh*k/2)*2;
+  W=cv.width=Math.round(vw*k/2)*2;H=cv.height=Math.round(vh*k/2)*2;ex.width=W;ex.height=H;
   $('pick').classList.add('hidden');$('edit').classList.remove('hidden');setStep(1);
   try{V.currentTime=0.01}catch(e){}
  });
@@ -67,7 +66,7 @@ document.querySelectorAll('[data-back]').forEach(function(b){b.onclick=function(
 // 再生まわり
 function dur(){return V&&isFinite(V.duration)?V.duration:0}
 $('seek').oninput=function(){if(V&&dur()){V.pause();V.currentTime=this.value/1000*dur()}};
-$('b-play').onclick=function(){if(!V)return;if(V.paused){if(V.ended)V.currentTime=0;V.play()}else V.pause()};
+$('b-play').onclick=function(){if(!V)return;if(AG&&AG.v===V&&AG.ac.state!=='running')try{AG.ac.resume()}catch(e){}if(V.paused){if(V.ended)V.currentTime=0;V.play()}else V.pause()};
 $('b-prev').onclick=function(){if(V){V.pause();V.currentTime=Math.max(0,V.currentTime-1/30)}};
 $('b-next').onclick=function(){if(V){V.pause();V.currentTime=Math.min(dur(),V.currentTime+1/30)}};
 $('b-back').onclick=function(){if(V){V.pause();V.currentTime=S.impact!=null?Math.max(0,S.impact-1.5):0}};
@@ -75,6 +74,8 @@ $('b-rate').onclick=function(){ri=(ri+1)%rates.length;if(V)V.playbackRate=rates[
 $('b-here').onclick=function(){if(!V)return;V.pause();S.impact=V.currentTime;haptic();toast('インパクト：'+S.impact.toFixed(2)+'秒');setStep(S.p0?(S.p1?4:3):2)};
 $('b-auto').onclick=function(){
  if(!V)return;
+ if(AG&&AG.v!==V)AG=null;var ag=audioGraph();if(ag)try{ag.ac.resume()}catch(e){}
+ try{var pp=V.play();V.pause();if(pp&&pp.catch)pp.catch(function(){})}catch(e){}
  function hit(t){busy(false);if(t==null){toast('音が見つからなかった。手で合わせてね');return}
   V.pause();V.currentTime=t;S.impact=t;haptic();toast('インパクト：'+t.toFixed(2)+'秒（ずれてたら直してね）');setStep(S.p0?(S.p1?4:3):2)}
  if(S.blob&&S.blob.size<=SMALL){busy('打球音をさがしてるよ…',null);
@@ -158,7 +159,7 @@ function watermark(){if(pro())return;var s=W/720;ctx.save();ctx.font='900 '+Math
 function draw(){
  requestAnimationFrame(draw);
  if(!V||!W||cur!=='tracer')return;
- try{ctx.drawImage(V,0,0,W,H)}catch(e){}
+ if(exporting){ctx=ectx;try{ctx.drawImage(V,0,0,W,H)}catch(e){}}else{ctx=dctx;ctx.clearRect(0,0,W,H)}
  var t=V.currentTime,d=dur();
  if(!exporting&&d){$('seek').value=Math.round(t/d*1000);$('tm').textContent=t.toFixed(2)+' / '+d.toFixed(2);$('b-play').textContent=V.paused?'▶':'⏸'}
  var r=Math.max(7,W/70),editing=step===4&&V.paused&&!exporting;
@@ -170,6 +171,7 @@ function draw(){
  if(!exporting&&step>=2&&V.paused){if(S.p0)dot(S.p0.x*W,S.p0.y*H,r,'rgba(43,212,125,.35)','#2BD47D');if(S.p1)dot(S.p1.x*W,S.p1.y*H,r,'rgba(255,59,48,.35)','#FF3B30')}
  if(editing&&S.info)infoBox();
  if(exporting||editing)watermark();
+ ctx=dctx;
 }
 requestAnimationFrame(draw);
 
@@ -214,7 +216,7 @@ $('b-prev2').onclick=function(){if(!V)return;V.currentTime=Math.max(0,S.impact-1
 
 // 記録
 function thumb(){var o=document.createElement('canvas'),k=200/Math.max(W,H);o.width=Math.round(W*k);o.height=Math.round(H*k);
- ctx.drawImage(V,0,0,W,H);strokePath(1,1,false);o.getContext('2d').drawImage(cv,0,0,o.width,o.height);return o.toDataURL('image/jpeg',0.6)}
+ ctx=ectx;ctx.drawImage(V,0,0,W,H);strokePath(1,1,false);ctx=dctx;o.getContext('2d').drawImage(ex,0,0,o.width,o.height);return o.toDataURL('image/jpeg',0.6)}
 function saveShot(quiet){
  var shots=load('sl-shots',[]);
  if(S.saved){var s=shots.find(function(x){return x.id===S.saved});if(s){Object.assign(s,{club:S.club,carry:+S.carry||0,unit:S.unit,result:S.result,shape:S.shape||shapeName(),thumb:thumb()});save('sl-shots',shots);if(!quiet)toast('記録を更新したよ');return true}}
@@ -233,15 +235,15 @@ function audioGraph(){if(AG)return AG;var AC=window.AudioContext||window.webkitA
 function pickMime(){var c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];for(var i=0;i<c.length;i++)if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(c[i]))return c[i];return ''}
 $('b-export').onclick=function(){
  if(!V||S.impact==null||!path)return;
- if(!window.MediaRecorder||!cv.captureStream){exportImage();return}
+ if(!window.MediaRecorder||!ex.captureStream){exportImage();return}
  if(AG&&AG.v!==V)AG=null;var ag=audioGraph();if(ag&&ag.ac.state==='suspended')ag.ac.resume();
- var a=Math.max(0,S.impact-1.5),b=Math.min(dur(),S.impact+S.ft+1.5),mime=pickMime(),chunks=[],stream=cv.captureStream(30);
+ var a=Math.max(0,S.impact-1.5),b=Math.min(dur(),S.impact+S.ft+1.5),mime=pickMime(),chunks=[],stream=ex.captureStream(30);
  if(ag){var at=ag.dest.stream.getAudioTracks()[0];if(at)stream.addTrack(at)}
  var rec;try{rec=mime?new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6}):new MediaRecorder(stream)}catch(e){exportImage();return}
  rec.ondataavailable=function(ev){if(ev.data&&ev.data.size)chunks.push(ev.data)};
- V.pause();V.playbackRate=1;busy('動画を作ってるよ…',0,'この画面のまま待ってね');
+ V.pause();V.playbackRate=1;busy('動画を作ってるよ…',0,'この画面のまま待ってね');$('busy').insertBefore(ex,$('busymsg'));
  var done=false;
- rec.onstop=function(){exporting=false;V.playbackRate=rates[ri];var type=(rec.mimeType||mime||'video/mp4').split(';')[0],blob=new Blob(chunks,{type:type});
+ rec.onstop=function(){exporting=false;if(ex.parentNode)ex.parentNode.removeChild(ex);V.playbackRate=rates[ri];var type=(rec.mimeType||mime||'video/mp4').split(';')[0],blob=new Blob(chunks,{type:type});
   busy(false);if(!blob.size){toast('動画を作れなかった');return}
   saveShot(true);shareFile(blob,'shotline-'+Date.now()+(type.indexOf('mp4')>=0?'.mp4':'.webm'))};
  function go(){exporting=true;rec.start(250);V.play().catch(function(){});(function tick(){if(done)return;var t=V.currentTime;busy('動画を作ってるよ…',clamp((t-a)/(b-a),0,1),'この画面のまま待ってね');
@@ -250,7 +252,7 @@ $('b-export').onclick=function(){
 };
 function exportImage(){ // 動画を書き出せない端末では、軌道を描いた画像を保存する
  V.pause();V.currentTime=Math.min(dur(),S.impact+S.ft);V.addEventListener('seeked',function once(){V.removeEventListener('seeked',once);
-  ctx.drawImage(V,0,0,W,H);strokePath(1,1,false);infoBox();watermark();cv.toBlob(function(b){saveShot(true);shareFile(b,'shotline-'+Date.now()+'.jpg')},'image/jpeg',0.92)})}
+  ctx=ectx;ctx.drawImage(V,0,0,W,H);strokePath(1,1,false);infoBox();watermark();ctx=dctx;ex.toBlob(function(b){saveShot(true);shareFile(b,'shotline-'+Date.now()+'.jpg')},'image/jpeg',0.92)})}
 function shareFile(blob,name){
  var P=native&&Cap.Plugins;
  if(P&&P.Filesystem&&P.Share){var fr=new FileReader();fr.onload=function(){var b64=String(fr.result).split(',')[1];
