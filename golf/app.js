@@ -74,15 +74,36 @@ $('b-back').onclick=function(){if(V){V.pause();V.currentTime=S.impact!=null?Math
 $('b-rate').onclick=function(){ri=(ri+1)%rates.length;if(V)V.playbackRate=rates[ri];this.textContent=rates[ri]+'x'};
 $('b-here').onclick=function(){if(!V)return;V.pause();S.impact=V.currentTime;haptic();toast('インパクト：'+S.impact.toFixed(2)+'秒');setStep(S.p0?(S.p1?4:3):2)};
 $('b-auto').onclick=function(){
- if(!S.blob){toast('この動画は自動で見つけられない。手で合わせてね');return}
- busy('打球音をさがしてるよ…',null);
- findImpact(S.blob).then(function(t){busy(false);if(t==null){toast('音が見つからなかった。手で合わせてね');return}
-  V.pause();V.currentTime=t;S.impact=t;haptic();toast('インパクト：'+t.toFixed(2)+'秒（ずれてたら直してね）');setStep(S.p0?(S.p1?4:3):2)})
- .catch(function(){busy(false);toast('音を読めなかった。手で合わせてね')});
+ if(!V)return;
+ function hit(t){busy(false);if(t==null){toast('音が見つからなかった。手で合わせてね');return}
+  V.pause();V.currentTime=t;S.impact=t;haptic();toast('インパクト：'+t.toFixed(2)+'秒（ずれてたら直してね）');setStep(S.p0?(S.p1?4:3):2)}
+ if(S.blob&&S.blob.size<=SMALL){busy('打球音をさがしてるよ…',null);
+  Promise.race([findImpact(S.blob),new Promise(function(r,j){setTimeout(j,12000)})]).then(function(t){if(t!=null)hit(t);else listenImpact().then(hit)}).catch(function(){listenImpact().then(hit)});return}
+ listenImpact().then(hit);
 };
-
+// 重い動画用：動画を音なしで再生しながら、いちばん急に大きくなる音の時刻をさがす
+function listenImpact(){return new Promise(function(res){
+ if(AG&&AG.v!==V)AG=null;var ag=audioGraph();
+ if(!ag||!ag.ac.createScriptProcessor){res(null);return}
+ try{ag.ac.resume()}catch(e){}
+ var sp=ag.ac.createScriptProcessor(1024,1,1),mute=ag.ac.createGain(),best=0,bt=null,base=0,stopped=false;mute.gain.value=0;
+ try{ag.src.disconnect(ag.ac.destination)}catch(e){}
+ ag.src.connect(sp);sp.connect(mute);mute.connect(ag.ac.destination);
+ sp.onaudioprocess=function(e){var d=e.inputBuffer.getChannelData(0),n=d.length,sr=e.inputBuffer.sampleRate,win=Math.max(1,Math.round(sr*0.004)),now=V.currentTime,k,j;
+  for(k=0;k+win<=n;k+=win){var mx=0;for(j=k;j<k+win;j++){var v=d[j]<0?-d[j]:d[j];if(v>mx)mx=v}
+   var t=now-(n-k)/sr*V.playbackRate,sc=mx-base*1.5;if(t>0.15&&sc>best){best=sc;bt=t}base=base*0.96+mx*0.04}};
+ function stop(){if(stopped)return;stopped=true;V.pause();V.playbackRate=rates[ri];sp.onaudioprocess=null;
+  try{ag.src.disconnect(sp);sp.disconnect();mute.disconnect()}catch(e){}try{ag.src.connect(ag.ac.destination)}catch(e){}
+  busyCancel(null);res(best>0.04?Math.max(0,bt-0.03):null)}
+ busy('打球音を聞いてるよ…',0,'動画の長さぶん時間がかかるよ');busyCancel(function(){best=0;stop()});
+ V.pause();V.playbackRate=1;V.currentTime=0;
+ V.play().then(function(){(function tick(){if(stopped)return;var d=dur();busy('打球音を聞いてるよ…',d?V.currentTime/d:0,'動画の長さぶん時間がかかるよ');
+  if(V.ended||(d&&V.currentTime>=d-0.05)){setTimeout(stop,200);return}requestAnimationFrame(tick)})()}).catch(function(){stop()});
+})}
 // 打球音（いちばん急に大きくなる音）の時刻をさがす
+var SMALL=40e6;
 function findImpact(blob){
+ if(blob.size>SMALL)return Promise.resolve(null);
  var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return Promise.resolve(null);
  return blob.arrayBuffer().then(function(ab){var ac=new AC();
   return new Promise(function(res,rej){var p=ac.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)}).then(function(buf){
@@ -157,8 +178,8 @@ function cpos(e){var b=cv.getBoundingClientRect();return{x:(e.clientX-b.left)/b.
 function snap(p){ // タップの近くの白いボールに吸いつく
  try{var o=document.createElement('canvas'),R=Math.round(W*0.035),cx=Math.round(p.x*W),cy=Math.round(p.y*H);o.width=o.height=R*2;var c=o.getContext('2d');c.drawImage(V,cx-R,cy-R,R*2,R*2,0,0,R*2,R*2);
   var d=c.getImageData(0,0,R*2,R*2).data,mx=0,i,L=[];for(i=0;i<d.length;i+=4){var l=0.3*d[i]+0.59*d[i+1]+0.11*d[i+2];L.push(l);if(l>mx)mx=l}
-  if(mx<175)return p;var sx=0,sy=0,n=0;for(i=0;i<L.length;i++)if(L[i]>mx-28){sx+=i%(R*2);sy+=Math.floor(i/(R*2));n++}
-  if(!n||n>R*R*1.2)return p;return{x:(cx-R+sx/n)/W,y:(cy-R+sy/n)/H}}catch(e){return p}}
+  if(mx<175)return{x:p.x,y:p.y};var sx=0,sy=0,n=0;for(i=0;i<L.length;i++)if(L[i]>mx-28){sx+=i%(R*2);sy+=Math.floor(i/(R*2));n++}
+  if(!n||n>R*R*1.2)return{x:p.x,y:p.y};return{x:(cx-R+sx/n)/W,y:(cy-R+sy/n)/H}}catch(e){return{x:p.x,y:p.y}}}
 cv.addEventListener('pointerdown',function(e){if(!V||exporting)return;var p=cpos(e);
  if(step===2){V.pause();S.p0=snap(p);haptic();setStep(S.p1?4:3);buildPath();return}
  if(step===3){S.p1=p;haptic();buildPath();setStep(4);if(S.impact!=null)V.currentTime=Math.min(dur(),S.impact+S.ft+0.2);return}
@@ -204,10 +225,11 @@ function shapeName(){var c=S.c;return c>55?'フック':c>15?'ドロー':c<-55?'�
 $('b-save').onclick=function(){saveShot(false)};
 
 // 動画の書き出し
-function busy(m,p,sub){var b=$('busy');if(m===false){b.classList.remove('on');return}b.classList.add('on');$('busymsg').textContent=m;$('busybar').parentNode.style.display=p==null?'none':'';$('busybar').style.width=(p||0)*100+'%';$('busysub').textContent=sub||''}
+function busyCancel(f){var c=$('busycancel');c.classList.toggle('hidden',!f);c.onclick=f}
+function busy(m,p,sub){var b=$('busy');if(m===false){b.classList.remove('on');busyCancel(null);return}b.classList.add('on');$('busymsg').textContent=m;$('busybar').parentNode.style.display=p==null?'none':'';$('busybar').style.width=(p||0)*100+'%';$('busysub').textContent=sub||''}
 var AG=null;
 function audioGraph(){if(AG)return AG;var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
- try{var ac=new AC(),src=ac.createMediaElementSource(V),dest=ac.createMediaStreamDestination();src.connect(ac.destination);src.connect(dest);AG={ac:ac,dest:dest,v:V};return AG}catch(e){return null}}
+ try{var ac=new AC(),src=ac.createMediaElementSource(V),dest=ac.createMediaStreamDestination();src.connect(ac.destination);src.connect(dest);AG={ac:ac,dest:dest,v:V,src:src};return AG}catch(e){return null}}
 function pickMime(){var c=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'];for(var i=0;i<c.length;i++)if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(c[i]))return c[i];return ''}
 $('b-export').onclick=function(){
  if(!V||S.impact==null||!path)return;
@@ -322,5 +344,5 @@ $('b-saveround').onclick=function(){RD.name=$('rc-name').value.trim();RD.date=$(
 $('b-delround').onclick=function(){if(!confirm('このラウンドを消す？'))return;var rs=rounds();rs.splice(RD.idx,1);save('sl-rounds',rs);renderRounds()};
 
 proBtn();buildChips();
-window.SL_TEST={S:function(){return S},step:function(){return step},path:function(){return path}};
+window.SL_TEST={setSmall:function(v){SMALL=v},S:function(){return S},step:function(){return step},path:function(){return path}};
 })();

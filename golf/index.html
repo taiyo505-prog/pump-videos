@@ -28,7 +28,8 @@ button{font:inherit;cursor:pointer}
 .btn.on{background:var(--acc);color:#04210F;border-color:var(--acc)}
 .btn:disabled{opacity:.4}
 .stage{position:relative;background:#000;border-radius:14px;overflow:hidden;touch-action:none}
-.stage canvas{display:block;width:100%;height:auto}
+.stage{display:flex;justify-content:center}
+.stage canvas{display:block;width:auto;height:auto;max-width:100%;max-height:56vh}
 .hint{position:absolute;left:10px;right:10px;top:10px;background:rgba(0,0,0,.62);color:#fff;border-radius:10px;padding:8px 10px;font-size:13px;font-weight:700;text-align:center;pointer-events:none}
 .hint:empty{display:none}
 input[type=range]{width:100%;accent-color:var(--acc)}
@@ -184,7 +185,7 @@ td.l,th.l{text-align:left}
  <button data-v="cmp"><i>🎬</i>比較</button>
  <button data-v="score"><i>🏌️</i>スコア</button>
 </nav>
-<div class="busy" id="busy"><div id="busymsg">保存中…</div><div class="bar"><b id="busybar"></b></div><div class="sub" id="busysub" style="color:#ccc"></div></div>
+<div class="busy" id="busy"><div id="busymsg">保存中…</div><div class="bar"><b id="busybar"></b></div><div class="sub" id="busysub" style="color:#ccc"></div><button class="btn hidden" id="busycancel" style="margin-top:6px">やめる</button></div>
 <div class="toast" id="toast"></div>
 <script src="config.js"></script>
 <script src="pro.js"></script>
