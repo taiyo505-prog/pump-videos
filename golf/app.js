@@ -76,7 +76,7 @@ $('b-here').onclick=function(){if(!V)return;V.pause();impactAt(V.currentTime,fal
 function impactAt(t,auto){S.impact=t;S.track=null;haptic();busy('ボールを追いかけてるよ…',0,'');busyCancel(function(){trackStop=true});
  trackBall().catch(function(){S.track=null;return false}).then(function(ok){busy(false);
   toast(ok?'インパクト '+t.toFixed(2)+'秒・ボールを自動で追いかけたよ':'インパクト '+t.toFixed(2)+'秒（ボールは手で合わせてね）');
-  if(ok){var tr=S.track,T=tr.tl-S.impact;S.ft=Math.round((T+1.5)*10)/10;$('b-endhere').classList.remove('hidden')}else $('b-endhere').classList.add('hidden');
+  if(ok){S.ft=S.track.fl;$('b-endhere').classList.remove('hidden')}else $('b-endhere').classList.add('hidden');
   buildPath();if(S.p1){buildPath();setStep(4);V.currentTime=Math.min(dur(),t+S.ft+0.2)}else{setStep(3);V.currentTime=Math.min(dur()-0.05,ok?S.track.tl:t+2)}})}
 $('b-auto').onclick=function(){
  if(!V||!S.p0)return;V.pause();busy('ボールが飛び出したコマをさがしてるよ…',null);
@@ -171,35 +171,49 @@ function polyfit(us,vs,ws,deg){var n=deg+1,A=[],B=[],i,j,k;for(i=0;i<n;i++){A.pu
  var x=new Array(n);for(i=n-1;i>=0;i--){var sm=B[i];for(k=i+1;k<n;k++)sm-=A[i][k]*x[k];x[i]=sm/A[i][i]}return x}
 function trackBall(){
  var aw=W,ah=H,dt=1/30,end=Math.min(dur()-0.02,S.impact+6),px0=S.p0.x*aw,py0=S.p0.y*ah,found=[],k=0,prev,tot=Math.max(1,Math.round((end-S.impact)/dt));
- CA.forEach(function(c){c.width=aw;c.height=ah});trackStop=false;var cur=0;
+ CA.forEach(function(c){c.width=aw;c.height=ah});trackStop=false;var cur=0,U=aw/720;
  function pick(){
   var n=found.length,x0,x1,y0,y1,pred=null;
   if(n===0){x0=px0-0.25*aw;x1=px0+0.25*aw;y0=py0-0.5*ah;y1=py0-Math.max(4,0.015*ah)}
-  else{var L=found[n-1],gap=k-L.k,vx,vy;if(n>=2){var vv=vel();vx=vv[0];vy=vv[1]}else{vx=(L.x-px0)/L.k;vy=(L.y-py0)/L.k}
-   pred={x:L.x+vx*gap,y:L.y+vy*gap};var r=clamp(Math.hypot(vx,vy)*0.5*gap+6,6,45);x0=pred.x-r;x1=pred.x+r;y0=pred.y-r;y1=pred.y+r;
+  else{var pr=predict();pred=pr;var r=pr.r;x0=pred.x-r;x1=pred.x+r;y0=pred.y-r;y1=pred.y+r;
    if(pred.x<0||pred.x>aw||pred.y<0||pred.y>ah)return 'out'}
   x0=Math.max(2,Math.floor(x0));x1=Math.min(aw-3,Math.ceil(x1));y0=Math.max(2,Math.floor(y0));y1=Math.min(ah-3,Math.ceil(y1));
   if(x1<=x0||y1<=y0)return null;
   var rx=Math.max(0,x0-13),ry=Math.max(0,y0-13),rw=Math.min(aw,x1+14)-rx,rh=Math.min(ah,y1+14)-ry;
   var G=grayRect(CX[cur],rx,ry,rw,rh),PV=grayRect(CX[1-cur],rx,ry,rw,rh);
   function at(A,X,Y){return A[(Y-ry)*rw+(X-rx)]}
-  var best=null,x,y,i,j,yy,xx;
+  var cands=[],x,y,i,j,yy,xx;
   for(y=y0;y<=y1;y++)for(x=x0;x<=x1;x++){if(at(G,x,y)-at(PV,x,y)<14)continue;
    var sc=0;for(yy=-1;yy<=1;yy++)for(xx=-1;xx<=1;xx++){var dv=at(G,x+xx,y+yy)-at(PV,x+xx,y+yy);if(dv>0)sc+=dv}
-   var w=pred?sc/(1+Math.hypot(x-pred.x,y-pred.y)/6):sc/(1+Math.abs(x-px0)/(0.05*aw));
-   if(!best||w>best.w)best={w:w,sc:sc,x:x,y:y}}
-  if(!best||best.sc<45)return null;
-  // 小さくて丸い点だけ（クラブや体の動きは大きい・細長いので外す）
-  var cnt=0,mx_=0,my_=0,mxx=0,myy=0,mxy=0;for(yy=-12;yy<=12;yy++)for(xx=-12;xx<=12;xx++){x=best.x+xx;y=best.y+yy;if(x<rx||y<ry||x>=rx+rw||y>=ry+rh)continue;
-   if(at(G,x,y)-at(PV,x,y)>best.sc/18){cnt++;mx_+=xx;my_+=yy;mxx+=xx*xx;myy+=yy*yy;mxy+=xx*yy}}
-  if(cnt>(S.refN||40)*3+30)return null;
-  if(cnt>=3){mx_/=cnt;my_/=cnt;var cxx=mxx/cnt-mx_*mx_,cyy=myy/cnt-my_*my_,cxy=mxy/cnt-mx_*my_,tr_=cxx+cyy,dt_=Math.sqrt(Math.max(0,(cxx-cyy)*(cxx-cyy)/4+cxy*cxy)),e1=tr_/2+dt_,e2=Math.max(0.25,tr_/2-dt_);if(Math.sqrt(e1/e2)>3.5)return null}
-  // 急に向きや速さが変わったら別の物
-  if(n>=3){var P=found[n-1],gp=k-P.k,v=vel(),nvx=(best.x-P.x)/gp,nvy=(best.y-P.y)/gp;if(Math.hypot(nvx-v[0],nvy-v[1])>Math.max(4,0.6*Math.hypot(v[0],v[1])))return null;
-   var scs=found.slice(-6).map(function(f){return f.sc}).sort(function(a,b){return a-b});if(best.sc<0.3*scs[scs.length>>1])return null}
+   if(sc<45)continue;
+   var w=pred?sc/(1+Math.hypot(x-pred.x,y-pred.y)/Math.max(6*U,pred.r*0.3)):sc/(1+Math.abs(x-px0)/(0.05*aw));
+   // 上位5つ（近すぎる点は1つにまとめる）
+   var hit=-1;for(i=0;i<cands.length;i++)if(Math.abs(cands[i].x-x)<8&&Math.abs(cands[i].y-y)<8){hit=i;break}
+   if(hit>=0){if(w>cands[hit].w)cands[hit]={w:w,sc:sc,x:x,y:y}}else cands.push({w:w,sc:sc,x:x,y:y});
+   if(cands.length>12){cands.sort(function(a,b){return b.w-a.w});cands.length=6}}
+  cands.sort(function(a,b){return b.w-a.w});
+  var best=null;
+  for(var ci=0;ci<Math.min(5,cands.length)&&!best;ci++){var c=cands[ci];if(okCand(c))best=c}
+  if(!best)return null;
+  function okCand(c){
+   // 小さくて丸い点だけ（クラブや体の動きは大きい・細長いので外す）
+   var cnt=0,mx_=0,my_=0,mxx=0,myy=0,mxy=0;for(yy=-12;yy<=12;yy++)for(xx=-12;xx<=12;xx++){x=c.x+xx;y=c.y+yy;if(x<rx||y<ry||x>=rx+rw||y>=ry+rh)continue;
+    if(at(G,x,y)-at(PV,x,y)>c.sc/18){cnt++;mx_+=xx;my_+=yy;mxx+=xx*xx;myy+=yy*yy;mxy+=xx*yy}}
+   if(cnt>(S.refN||40)*3+30)return false;
+   if(cnt>=3){mx_/=cnt;my_/=cnt;var cxx=mxx/cnt-mx_*mx_,cyy=myy/cnt-my_*my_,cxy=mxy/cnt-mx_*my_,tr_=cxx+cyy,dt_=Math.sqrt(Math.max(0,(cxx-cyy)*(cxx-cyy)/4+cxy*cxy)),e1=tr_/2+dt_,e2=Math.max(0.25,tr_/2-dt_);if(Math.sqrt(e1/e2)>3.5)return false}
+   // 急に向きや速さが変わったら別の物
+   if(n>=2){var P=found[n-1],gp=k-P.k,nvx=(c.x-P.x)/gp,nvy=(c.y-P.y)/gp;if(Math.hypot(nvx-pred.vx,nvy-pred.vy)>Math.max(4*U,0.6*pred.sp))return false;
+    var scs=found.slice(-6).map(function(f){return f.sc}).sort(function(a,b){return a-b});if(c.sc<0.12*scs[scs.length>>1])return false}
+   return true}
   var sx=0,sy=0,sw=0;for(yy=-3;yy<=3;yy++)for(xx=-3;xx<=3;xx++){x=best.x+xx;y=best.y+yy;if(x<rx||y<ry||x>=rx+rw||y>=ry+rh)continue;var d2=at(G,x,y)-at(PV,x,y);if(d2>0){sx+=x*d2;sy+=y*d2;sw+=d2}}
   return {x:sx/sw,y:sy/sw,sc:best.sc}}
- function vel(){var q=found.slice(-5),mk=0,i;for(i=0;i<q.length;i++)mk+=q[i].k;mk/=q.length;var den=0,vx=0,vy=0;for(i=0;i<q.length;i++){var dk=q[i].k-mk;den+=dk*dk;vx+=dk*q[i].x;vy+=dk*q[i].y}den=den||1;return[vx/den,vy/den]}
+ // 次のコマの場所を予想（遠ざかるボールはどんどん遅くなる）
+ function predict(){var n=found.length,L=found[n-1],gap=k-L.k,vx,vy,sp,r;
+  if(n===1){sp=Math.hypot(L.x-px0,L.y-py0)/L.k;vx=(L.x-px0)/L.k*0.55;vy=(L.y-py0)/L.k*0.55;r=clamp(0.6*sp*gap,20*U,200*U)}
+  else{var P=found[n-2],kk=L.k-P.k,v1x=(L.x-P.x)/kk,v1y=(L.y-P.y)/kk,rt=0.75;sp=Math.hypot(v1x,v1y);
+   if(n>=3){var Q=found[n-3],k2=P.k-Q.k,s0=Math.hypot((P.x-Q.x)/k2,(P.y-Q.y)/k2);rt=clamp(sp/Math.max(s0,1e-3),0.3,1.1)}
+   var f=Math.pow(rt,(gap+1)/2);vx=v1x*f;vy=v1y*f;r=clamp((n===2?0.7:0.5)*sp*gap+6*U,6*U,80*U)}
+  return {x:L.x+vx*gap,y:L.y+vy*gap,r:r,vx:vx,vy:vy,sp:sp}}
  // 1コマ分を処理。'stop' で終わり
  function handle(t){
   var kk=(t-S.impact)/dt;if(kk<=k+0.3)return 'skip';k=kk;
@@ -226,11 +240,18 @@ function trackBall(){
   return bySeek();
  }).then(function(){
   // 最初の動きが上向きで、点が4つ以上あれば採用
-  if(found.length<4||found[found.length-1].y>py0-0.02*ah){S.track=null;return false}
+  if(found.length<6||found[0].k>6||found[found.length-1].y>py0-0.02*ah){S.track=null;return false}
   var pts=[[px0,py0,S.impact]],i,j;
   for(i=0;i<found.length;i++){var sx=0,sy=0,sw=0;for(j=-2;j<=2;j++){var f=found[i+j];if(!f)continue;var w=j===0?3:(j===1||j===-1)?2:1;sx+=f.x*w;sy+=f.y*w;sw+=w}pts.push([sx/sw,sy/sw,found[i].t])}
   var q=found.slice(-5),mk=0;q.forEach(function(f){mk+=f.t});mk/=q.length;var den=0,vx=0,vy=0;q.forEach(function(f){var d=f.t-mk;den+=d*d;vx+=d*f.x;vy+=d*f.y});den=den||1;
-  S.track={tl:found[found.length-1].t,pts:pts,vx:vx/den,vy:vy/den,n:found.length};S.useAuto=true;return true})
+  // 画面の上での一番高い所の時間 → 全体の飛行時間を見積もる（後ろから撮ると、だいたい飛行時間の1/4で一番上）
+  var mi=0;for(i=1;i<pts.length;i++)if(pts[i][1]<pts[mi][1])mi=i;
+  var ta,tl=found[found.length-1].t-S.impact;
+  if(mi<pts.length-3&&pts[pts.length-1][1]-pts[mi][1]>3*(aw/720))ta=pts[mi][2]-S.impact;
+  else{var q2=found.slice(-6),a1=q2[0],a2=q2[q2.length-1],vy1=(a2.y-a1.y)/Math.max(1e-3,a2.t-a1.t),h=q2.length>>1,vy0=(q2[h].y-a1.y)/Math.max(1e-3,q2[h].t-a1.t),vy2=(a2.y-q2[h].y)/Math.max(1e-3,a2.t-q2[h].t),dtm=(a2.t-a1.t)/2,acc=(vy2-vy0)/Math.max(1e-3,dtm);
+   ta=tl+(acc>0&&vy2<0?clamp(-vy2/acc,0,4):0.6)}
+  var fl=clamp(ta/0.27,tl+0.4,9);
+  S.track={tl:found[found.length-1].t,pts:pts,vx:vx/den,vy:vy/den,n:found.length,fl:Math.round(fl*10)/10};S.useAuto=true;return true})
 }
 function dot(x,y,r,fill,ring){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=fill;ctx.fill();if(ring){ctx.lineWidth=Math.max(2,W/300);ctx.strokeStyle=ring;ctx.stroke()}}
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
@@ -272,7 +293,7 @@ function snap(p){ // タップの近くの白いボールに吸いつく
   if(!n||n>R*R*1.2)return{x:p.x,y:p.y};return{x:(cx-R+sx/n)/W,y:(cy-R+sy/n)/H}}catch(e){return{x:p.x,y:p.y}}}
 cv.addEventListener('pointerdown',function(e){if(!V||exporting)return;var p=cpos(e);
  if(step===1){V.pause();S.p0=snap(p);S.ref=V.currentTime;try{ballRef()}catch(x){S.refN=0}haptic();setStep(2);return}
- if(step===3){S.p1={x:p.x,y:p.y};haptic();if(S.track){var T_=S.track.tl-S.impact,te=trackEnd(),lx=te.x,ly=te.y,dd=Math.hypot(S.p1.x*W-lx,S.p1.y*H-ly);S.ft=Math.round((T_+clamp(dd/(0.25*H)*1.6,0.3,3))*10)/10}buildPath();setStep(4);if(S.impact!=null)V.currentTime=Math.min(dur(),S.impact+S.ft+0.2);return}
+ if(step===3){S.p1={x:p.x,y:p.y};haptic();if(S.track){S.ft=S.track.fl}buildPath();setStep(4);if(S.impact!=null)V.currentTime=Math.min(dur(),S.impact+S.ft+0.2);return}
  if(step===4){var hr=40*p.k,d0=Math.hypot((p.x-S.p0.x)*W,(p.y-S.p0.y)*H),d1=Math.hypot((p.x-S.p1.x)*W,(p.y-S.p1.y)*H);
   if(Math.min(d0,d1)<hr){V.pause();dragging=d0<d1?'p0':'p1';cv.setPointerCapture(e.pointerId);e.preventDefault()}}
 });
